@@ -27,7 +27,7 @@ An interactive, browser-based PBAC course covering authorization foundations, OP
 12. OPA Data Filtering (partial evaluation to SQL)
 13. Cedar in Production (schemas, templates, Verified Permissions)
 14. OpenFGA in Production (model API, contextual tuples, list-objects)
-15. K8s Admission with Gatekeeper (templates, constraints, dry-run)
+15. Kubernetes Authorization End-to-End (RBAC, PSA, VAP/Kyverno/Gatekeeper choice)
 16. Policy in CI with Conftest (deny rules, exceptions, shift-left)
 17. Immuta Data Policies (subscription vs data, masking, guardrails)
 18. PlainID Enterprise Policies (WHO/WHAT/WHEN, PDP APIs)
