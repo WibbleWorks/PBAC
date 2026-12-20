@@ -3,7 +3,7 @@
   "title": "Migrating RBAC to PBAC",
   "subtitle": "Strangler pattern for brownfield estates",
   "level": "expert",
-  "number": 21,
+  "number": 23,
   "estimatedTime": 60,
   "difficulty": 4,
   "prerequisites": [

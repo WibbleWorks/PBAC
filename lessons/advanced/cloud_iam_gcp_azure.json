@@ -1,0 +1,245 @@
+{
+  "id": "cloud_iam_gcp_azure",
+  "title": "Cloud IAM II: GCP, Azure & the PBAC Gap",
+  "subtitle": "Roles + CEL conditions, RBAC scopes, and the hybrid pattern that works",
+  "level": "advanced",
+  "number": 18,
+  "estimatedTime": 60,
+  "difficulty": 3,
+  "prerequisites": [
+    "cloud_iam_aws"
+  ],
+  "content": "\n            <div class=\"lesson-section\">\n                <h3>☁️ GCP: Roles + CEL Conditions</h3>\n                <p>Google Cloud IAM has three role types: <strong>basic</strong> roles (Admin/Writer/Reader — broad access; Owner/Editor/Viewer survive as <em>legacy basic roles</em>, formerly \"primitive\", and you <strong>cannot attach conditions</strong> to their bindings), <strong>predefined</strong> roles (per-product, e.g. <code>roles/storage.objectViewer</code>), and <strong>custom</strong> roles. A custom role grants <em>exactly the user-specified permission list you author</em> — there is no inheritance and no delta: the console's \"base a custom role on a predefined role\" flow is a design aid, but the saved role grants what <code>includedPermissions</code> lists, full stop. (The docs' own caution is worth internalizing: anyone who can edit custom roles can grant themselves unlimited access — keep role editors scarce.) The distinctive feature is <strong>conditions</strong>: a CEL expression attached to a binding decides <em>when</em> the grant applies — time-boxed grants, resource-scoped grants, ABAC at fleet scale. Same CEL family as Kubernetes ValidatingAdmissionPolicy (Lesson 15). And like AWS's explicit deny, GCP has <strong>IAM deny policies</strong>: a deny that overrides any allow.</p>\n                \n            <div class=\"code-example\" style=\"margin: 1rem 0; border-left: 4px solid var(--ai-purple);\" data-code-id=\"pbac-cb-29\">\n                <div style=\"display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.5rem; background: var(--surface-light); border-radius: 4px 4px 0 0;\">\n                    <span style=\"font-size: 0.8rem; color: var(--text-muted);\">GCP: roles list what they grant; bindings attach roles to members; conditions gate when</span>\n                    <button class=\"btn-small\" onclick=\"pbacCopy('pbac-cb-29')\" aria-label=\"Copy code\" style=\"padding: 0.15rem 0.4rem; font-size: 0.75rem; background: var(--surface-color); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;\">📋 Copy</button>\n                </div>\n                <pre style=\"margin: 0; padding: 1rem; background: var(--code-bg); border-radius: 0 4px 4px 0; overflow-x: auto; font-size: 0.85rem;\" tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-yaml\"># Last verified: 2026-12-20 vs Google Cloud IAM docs (roles-overview, conditions)\n# 1) Custom role = the EXACT permission list it grants (no inheritance, no delta):\nname: projects/my-project/roles/deployerPlus\nincludedPermissions:\n  - run.services.create\n  - run.services.update                   # dependencies matter: list what the\n  - resourcemanager.projects.getIamPolicy # job actually needs, not just the headline\n# 2) A binding attaches a ROLE to MEMBERS — optionally with a CEL condition:\nbindings:\n  - role: projects/my-project/roles/deployerPlus\n    members: [group:sre@example.com]\n    condition:\n      title: time-boxed-migration\n      expression: request.time &lt; timestamp('2027-01-01T00:00:00Z')\n#    Documented condition patterns: time-boxing (request.time &lt; timestamp(...)),\n#    resource matching (request.resource.type == '...'). Same CEL as K8s VAP (L15).\n#    Legacy basic-role bindings (Owner/Editor/Viewer) cannot carry conditions.</code></pre>\n                <div id=\"pbac-cb-29\" class=\"code-source\" style=\"display:none;\"># Last verified: 2026-12-20 vs Google Cloud IAM docs (roles-overview, conditions)\n# 1) Custom role = the EXACT permission list it grants (no inheritance, no delta):\nname: projects/my-project/roles/deployerPlus\nincludedPermissions:\n  - run.services.create\n  - run.services.update                   # dependencies matter: list what the\n  - resourcemanager.projects.getIamPolicy # job actually needs, not just the headline\n# 2) A binding attaches a ROLE to MEMBERS — optionally with a CEL condition:\nbindings:\n  - role: projects/my-project/roles/deployerPlus\n    members: [group:sre@example.com]\n    condition:\n      title: time-boxed-migration\n      expression: request.time &lt; timestamp('2027-01-01T00:00:00Z')\n#    Documented condition patterns: time-boxing (request.time &lt; timestamp(...)),\n#    resource matching (request.resource.type == '...'). Same CEL as K8s VAP (L15).\n#    Legacy basic-role bindings (Owner/Editor/Viewer) cannot carry conditions.</div>\n            </div>\n        \n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🟦 Azure: RBAC, and the Control-Plane Split</h3>\n                <p>Azure authorization splits across control planes, which confuses everyone at first:</p>\n                <ul>\n                    <li><strong>Azure RBAC</strong> = role <em>definitions</em> (what permissions exist) + role <em>assignments</em> (which principal gets which role at which <strong>scope</strong> — subscription, resource group, or resource). Scopes inherit downward: an assignment at the subscription level reaches every resource beneath it.</li>\n                    <li><strong>Conditional Access</strong> is a sign-in control plane (MFA, device, location gates at authentication time) — it is NOT per-API-call authorization. Do not let a slide deck conflate them: CA decides whether the session starts; RBAC decides what the session may do.</li>\n                    <li><strong>ABAC arrived (partially):</strong> role-assignment conditions are GA for Blob Storage (incl. ADLS Gen2), Queue Storage, and ACR repository permissions — conditions can only <em>restrict</em> the base role, never expand it. Key Vault ABAC was still preview through 2026 — check current status before betting a control on it.</li>\n                    <li><strong>Entra ID</strong> is the identity foundation underneath (and the surface where agent identities now land — Lesson 24).</li>\n                </ul>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>⚖️ Why Cloud IAM Is Not PBAC (The Synthesis)</h3>\n                <table>\n                    <thead><tr><th></th><th>Cloud IAM (AWS/GCP/Azure)</th><th>PBAC (this course)</th></tr></thead>\n                    <tbody>\n                        <tr><td><strong>Decision API</strong></td><td>None you control — simulators are snapshots, not runtime queries</td><td>PDP answers (subject, action, resource, context) at request time</td></tr>\n                        <tr><td><strong>Testability</strong></td><td>Evaluation logic is provider-internal; no tests-as-code loop over decisions</td><td>Versioned policy + opa test / Cedar corpus / decision-diffs</td></tr>\n                        <tr><td><strong>Portability</strong></td><td>Per-cloud JSON dialects; zero cross-cloud reuse</td><td>Rego/Cedar/OpenFGA models port — the exit Lesson 5 prices</td></tr>\n                        <tr><td><strong>Audit</strong></td><td>Call logs (what happened — CloudTrail, Cloud Audit Logs)</td><td>Decision logs + reasons (why allowed — Lesson 4)</td></tr>\n                        <tr><td><strong>Guardrails</strong></td><td>Strong and real: SCPs, boundaries, org policies</td><td>Your bundle pipeline; enforcement topology is your design</td></tr>\n                    </tbody>\n                </table>\n                <p>None of this means \"cloud IAM is bad.\" It means cloud IAM answers a different question than a PDP: it answers <em>what may this cloud identity do to cloud resources</em>, enforced by the provider. It does not answer <em>may this subject do this action on this object given context</em> as a testable, queryable contract your services own.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🔗 The Hybrid Pattern That Works</h3>\n                <ul>\n                    <li><strong>PDP layer owns business rules:</strong> tenant/team/ownership rules live in Rego/Cedar/OpenFGA — versioned, deny-tested, decision-diffed. They change weekly; they deserve the test harness.</li>\n                    <li><strong>Cloud IAM owns the org floor:</strong> AWS SCPs/boundaries (and RCPs for resource-side ceilings) ceiling destructive actions org-wide — grants your PDP bugs cannot talk their way out of, because the provider enforces them independently of your decision path. Other clouds have counterparts, not synonyms: GCP organization-policy constraints + IAM deny policies; Azure management-group policies + RBAC.</li>\n                    <li><strong>Neither replaces the other:</strong> a PDP bug does not open the SCP floor; an SCP ceiling does not leak tenant data. Defense in depth with each layer owning the invariants it can actually test.</li>\n                    <li><strong>Portability dividend:</strong> business rules in open languages survive a cloud migration; the IAM floor gets re-expressed per provider in each provider's dialect — that re-expression is planned work, not an incident.</li>\n                </ul>\n            </div>\n            \n            <div class=\"lesson-section\" style=\"background: rgba(139, 92, 246, 0.08); border-left: 4px solid var(--ai-purple); padding: 0.75rem 1rem; border-radius: 4px;\">\n                <strong>🎮 Try it in the Policy Lab →</strong> Compare the decision models — cloud IAM vs PDP vs relationship graphs answer different questions. Use the controls under the canvas to switch scenarios and watch the verdict change.\n            </div>\n        \n        ",
+  "concepts": [
+    "GCP Roles and CEL Conditions",
+    "Azure RBAC",
+    "Cloud IAM vs PBAC",
+    "Hybrid Enforcement",
+    "Provider Portability"
+  ],
+  "quiz": {
+    "id": "cloud_iam_gcp_azure_quiz",
+    "title": "GCP/Azure & the PBAC Gap Quiz",
+    "passingScore": 60,
+    "sampleSize": 5,
+    "timeLimit": 420,
+    "questions": [
+      {
+        "id": "q1",
+        "type": "multiple-choice",
+        "question": "What are GCP IAM conditions?",
+        "options": [
+          {
+            "text": "CEL expressions attached to a binding — the grant applies only when the expression holds (time-boxed, resource-scoped)",
+            "isCorrect": true
+          },
+          {
+            "text": "Comments documenting why a role exists",
+            "isCorrect": false
+          },
+          {
+            "text": "Azure-only feature with a similar name",
+            "isCorrect": false
+          },
+          {
+            "text": "Conditions that convert roles to policies",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Conditions are ABAC at fleet scale, expressed in the same CEL family as Kubernetes VAP (Lesson 15). Time-boxed grants are the documented pattern — exceptions with expiry, native.",
+        "difficulty": 2,
+        "concept": "GCP Roles and CEL Conditions"
+      },
+      {
+        "id": "q2",
+        "type": "multiple-choice",
+        "question": "A GCP custom role's includedPermissions list defines what?",
+        "options": [
+          {
+            "text": "Every permission the role grants — no inheritance or delta: the saved role grants exactly what it lists",
+            "isCorrect": true
+          },
+          {
+            "text": "Only the delta over a base role — the base role's permissions are inherited",
+            "isCorrect": false
+          },
+          {
+            "text": "The principals the role may be assigned to",
+            "isCorrect": false
+          },
+          {
+            "text": "The CEL conditions under which the role applies",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Docs-verified: 'when you grant a role to a principal, the principal gets all of the permissions in the role.' The console's base-role flow is a design aid only — there is no delta semantics. (Believing custom roles are deltas is a real misconception — this question now traps it.)",
+        "difficulty": 1,
+        "concept": "GCP Roles and CEL Conditions"
+      },
+      {
+        "id": "q3",
+        "type": "multiple-choice",
+        "question": "An Azure RBAC assignment consists of what three parts?",
+        "options": [
+          {
+            "text": "A role definition (permissions) + a principal + a scope (subscription/resource group/resource, inheriting downward)",
+            "isCorrect": true
+          },
+          {
+            "text": "A username, a password, and an MFA token",
+            "isCorrect": false
+          },
+          {
+            "text": "An SCP, a boundary, and a tag condition",
+            "isCorrect": false
+          },
+          {
+            "text": "A role definition and a CEL expression only",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Definition + principal + scope. Scope inheritance is the footgun and the feature: a broad assignment silently reaches every resource beneath it.",
+        "difficulty": 2,
+        "concept": "Azure RBAC"
+      },
+      {
+        "id": "q4",
+        "type": "multiple-choice",
+        "question": "Core reason cloud IAM is not PBAC as this course defines it?",
+        "options": [
+          {
+            "text": "No decision API you control and provider-internal evaluation — decisions are not a versioned, testable contract your services own",
+            "isCorrect": true
+          },
+          {
+            "text": "Cloud IAM cannot express any conditions",
+            "isCorrect": false
+          },
+          {
+            "text": "Cloud IAM policies are not stored as files",
+            "isCorrect": false
+          },
+          {
+            "text": "There is no such thing — they are identical",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Simulators are snapshots, evaluation is provider-internal, dialects do not port. The gap is the decision contract — not the existence of policies.",
+        "difficulty": 3,
+        "concept": "Cloud IAM vs PBAC"
+      },
+      {
+        "id": "q5",
+        "type": "multiple-choice",
+        "question": "Team rules in Cedar/OPA; destructive-action ceiling in SCPs. Who owns which invariant?",
+        "options": [
+          {
+            "text": "Testable business rules in the PDP layer (versioned, deny-tested); the org-wide floor in SCPs (provider-enforced, PDP-bug-proof) — defense in depth",
+            "isCorrect": true
+          },
+          {
+            "text": "SCPs should hold business rules too — one place is better",
+            "isCorrect": false
+          },
+          {
+            "text": "The PDP replaces SCPs entirely",
+            "isCorrect": false
+          },
+          {
+            "text": "SCPs replace the PDP for everything",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Each layer owns what it can actually test: business rules churn weekly and deserve the harness; the floor must survive your bugs. Neither layer's job is the other's.",
+        "difficulty": 3,
+        "concept": "Hybrid Enforcement"
+      },
+      {
+        "id": "q6",
+        "type": "multiple-choice",
+        "question": "Your authorization logic lives in AWS IAM JSON. You migrate to GCP. What happens to it?",
+        "options": [
+          {
+            "text": "Nothing ports by default — dialects and role models differ; open policy languages (Rego/Cedar) are the portable layer (Lesson 5's exit rule)",
+            "isCorrect": true
+          },
+          {
+            "text": "It ports automatically — cloud IAM is standardized",
+            "isCorrect": false
+          },
+          {
+            "text": "It ports after a conversion tool run",
+            "isCorrect": false
+          },
+          {
+            "text": "GCP does not support policies",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "\"Managed buys speed, self-hosted buys control, open languages buy exits\" — this is the exit rule from Lesson 5, now with a migration horror story attached.",
+        "difficulty": 2,
+        "concept": "Provider Portability"
+      },
+      {
+        "id": "q7",
+        "type": "multiple-choice",
+        "question": "CloudTrail records API calls. What does a PDP decision log add that call logs lack?",
+        "options": [
+          {
+            "text": "The WHY — which policy/condition determined the verdict, at decision time (Lesson 4's reasons, not just booleans)",
+            "isCorrect": true
+          },
+          {
+            "text": "Nothing — call logs are strictly better",
+            "isCorrect": false
+          },
+          {
+            "text": "The response payloads",
+            "isCorrect": false
+          },
+          {
+            "text": "Faster queries",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Call logs show what happened; decision logs show why it was allowed. Auditors and 3am-on-call both need the reason, not just the verdict.",
+        "difficulty": 2,
+        "concept": "Cloud IAM vs PBAC"
+      },
+      {
+        "id": "q8",
+        "type": "multiple-choice",
+        "question": "A new tenant-isolation rule must hold across all clouds. Where does it live first?",
+        "options": [
+          {
+            "text": "In the testable policy layer (OPA/Cedar) with deny-tests — cloud IAM enforces floors, but tenant rules are business logic",
+            "isCorrect": true
+          },
+          {
+            "text": "In each cloud's IAM JSON, written by hand per provider",
+            "isCorrect": false
+          },
+          {
+            "text": "In application if-statements, one per service",
+            "isCorrect": false
+          },
+          {
+            "text": "Nowhere — tenant rules cannot be centralized",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Business rules belong where they are tested once and enforced everywhere: the PDP layer. Per-cloud IAM re-expression is floor work, planned — not where invariants live.",
+        "difficulty": 1,
+        "concept": "Hybrid Enforcement"
+      }
+    ]
+  },
+  "animation": {
+    "type": "rbac-abac-compare",
+    "title": "Primitive vs Custom Roles + CEL",
+    "description": "Compare how each model decides — and where cloud IAM stops short of a PDP",
+    "controls": [
+      "setCompareMode"
+    ]
+  }
+}

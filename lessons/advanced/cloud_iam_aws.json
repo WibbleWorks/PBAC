@@ -1,0 +1,246 @@
+{
+  "id": "cloud_iam_aws",
+  "title": "Cloud IAM I: AWS Authorization",
+  "subtitle": "Policy types, evaluation logic, tag-based ABAC, and the least-privilege loop",
+  "level": "advanced",
+  "number": 17,
+  "estimatedTime": 60,
+  "difficulty": 3,
+  "prerequisites": [
+    "pbac_business_case"
+  ],
+  "content": "\n            <div class=\"lesson-section\">\n                <h3>🏛️ The Plane You Already Run</h3>\n                <p>Most estates' first authorization system is not OPA or Cedar — it is cloud IAM. It is genuinely policy-based (versioned JSON documents, reviewable in Git, scoped per team), and for many organizations it is the <em>only</em> authorization layer that exists. This lesson pair teaches it as the baseline it is: what AWS/GCP/Azure IAM do well, where their models stop short of PBAC as this course defines it (synthesis in Lesson 18), and the hybrid pattern that uses both.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🧩 The Policy Vocabulary, One Evaluation Logic</h3>\n                <p>AWS authorization composes several policy types into one effective-permissions verdict. The evaluation logic is AWS-internal — you cannot run it as code — but its shape is learnable, and getting it wrong is how \"I allowed it\" meetings happen:</p>\n                \n            <div class=\"code-example\" style=\"margin: 1rem 0; border-left: 4px solid var(--ai-purple);\" data-code-id=\"pbac-cb-27\">\n                <div style=\"display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.5rem; background: var(--surface-light); border-radius: 4px 4px 0 0;\">\n                    <span style=\"font-size: 0.8rem; color: var(--text-muted);\">AWS effective permissions: deny-wins, allow-required, tags compute</span>\n                    <button class=\"btn-small\" onclick=\"pbacCopy('pbac-cb-27')\" aria-label=\"Copy code\" style=\"padding: 0.15rem 0.4rem; font-size: 0.75rem; background: var(--surface-color); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;\">📋 Copy</button>\n                </div>\n                <pre style=\"margin: 0; padding: 1rem; background: var(--code-bg); border-radius: 0 4px 4px 0; overflow-x: auto; font-size: 0.85rem;\" tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-json\"># Last verified: 2026-12 vs AWS IAM docs (policy evaluation logic) + S3 ABAC patterns\n# Effective permissions — order of authority:\n#   1. explicit Deny ANYWHERE (identity, resource, SCP, boundary, session) -&gt; wins, period\n#   2. SCP: the org ceiling — what no account/role in the OU can ever exceed\n#   3. permission boundary: a single identity's individual ceiling (delegation control)\n#   4. Allow: at least one Allow across identity + resource policies must exist\n#   5. nothing matches -&gt; implicit deny (default-deny — like every layer in this course)\n#\n# Tag-based ABAC — one policy covers every project (the Lesson 2 role-explosion fix):\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Sid\": \"OwnProjectOnly\",\n    \"Effect\": \"Allow\",\n    \"Action\": [\"s3:GetObject\"],\n    \"Resource\": \"arn:aws:s3:::proj-*\",\n    \"Condition\": { \"StringEquals\": { \"aws:ResourceTag/project\": \"${aws:PrincipalTag/project}\" } }\n  }]\n}\n# aws:PrincipalTag/project (caller) must equal aws:ResourceTag/project (bucket).\n# 40 projects, one policy — access is COMPUTED from tags, not enumerated in roles.</code></pre>\n                <div id=\"pbac-cb-27\" class=\"code-source\" style=\"display:none;\"># Last verified: 2026-12 vs AWS IAM docs (policy evaluation logic) + S3 ABAC patterns\n# Effective permissions — order of authority:\n#   1. explicit Deny ANYWHERE (identity, resource, SCP, boundary, session) -&gt; wins, period\n#   2. SCP: the org ceiling — what no account/role in the OU can ever exceed\n#   3. permission boundary: a single identity's individual ceiling (delegation control)\n#   4. Allow: at least one Allow across identity + resource policies must exist\n#   5. nothing matches -&gt; implicit deny (default-deny — like every layer in this course)\n#\n# Tag-based ABAC — one policy covers every project (the Lesson 2 role-explosion fix):\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Sid\": \"OwnProjectOnly\",\n    \"Effect\": \"Allow\",\n    \"Action\": [\"s3:GetObject\"],\n    \"Resource\": \"arn:aws:s3:::proj-*\",\n    \"Condition\": { \"StringEquals\": { \"aws:ResourceTag/project\": \"${aws:PrincipalTag/project}\" } }\n  }]\n}\n# aws:PrincipalTag/project (caller) must equal aws:ResourceTag/project (bucket).\n# 40 projects, one policy — access is COMPUTED from tags, not enumerated in roles.</div>\n            </div>\n        \n                <p>The vocabulary: <strong>identity-based policies</strong> (attached to users/roles), <strong>resource-based policies</strong> (attached to resources — S3 bucket policies, KMS key policies; they can grant across accounts), <strong>SCPs</strong> (Organizations guardrails), <strong>RCPs</strong> (resource control policies, Nov 2024+: org-wide ceilings on what resources may expose — e.g. \"no principal outside the org may access this bucket\" regardless of bucket policy; S3/KMS/SQS/Secrets Manager/STS at launch, more services added since — check current coverage before relying on an RCP for a specific service), <strong>permission boundaries</strong> (per-identity max), and <strong>tag conditions</strong> (ABAC). An S3 bucket policy + an identity policy must BOTH allow for cross-account access — each side alone is half a verdict.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🔬 The Least-Privilege Loop (Access Analyzer)</h3>\n                <p>Lesson 5 said least privilege is a process, not a launch state. AWS productized the process: <strong>IAM Access Analyzer</strong> unused-access findings show per-action last-used timestamps, external-access findings flag grants reachable from outside your account, and the policy simulator answers \"what would this identity be allowed?\" as a snapshot.</p>\n                \n            <div class=\"code-example\" style=\"margin: 1rem 0; border-left: 4px solid var(--ai-purple);\" data-code-id=\"pbac-cb-28\">\n                <div style=\"display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.5rem; background: var(--surface-light); border-radius: 4px 4px 0 0;\">\n                    <span style=\"font-size: 0.8rem; color: var(--text-muted);\">Unused-access findings: the least-privilege process, productized</span>\n                    <button class=\"btn-small\" onclick=\"pbacCopy('pbac-cb-28')\" aria-label=\"Copy code\" style=\"padding: 0.15rem 0.4rem; font-size: 0.75rem; background: var(--surface-color); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;\">📋 Copy</button>\n                </div>\n                <pre style=\"margin: 0; padding: 1rem; background: var(--code-bg); border-radius: 0 4px 4px 0; overflow-x: auto; font-size: 0.85rem;\" tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-bash\"># Last verified: 2026-12 vs AWS docs — IAM Access Analyzer (console flow; CLI shapes change — verify)\n# Console: IAM -&gt; Access Analyzer -&gt; Unused access -&gt; per-role, per-action last-accessed.\n# The L5 review loop, productized:\n#   1. List unused-access findings for a role (action untouched for N days)\n#   2. Prune to the used set (Access Analyzer can draft a policy from recent activity)\n#   3. Re-justify exceptions with owner + expiry (the L24/L26 time-boxed pattern)\n#   4. Repeat quarterly — decayed grants are breach surface with zero business value\n# NOTE: the simulator is a snapshot tool, NOT a testable decision API — the PBAC gap\n# this course keeps pointing at (synthesis: Lesson 18).</code></pre>\n                <div id=\"pbac-cb-28\" class=\"code-source\" style=\"display:none;\"># Last verified: 2026-12 vs AWS docs — IAM Access Analyzer (console flow; CLI shapes change — verify)\n# Console: IAM -&gt; Access Analyzer -&gt; Unused access -&gt; per-role, per-action last-accessed.\n# The L5 review loop, productized:\n#   1. List unused-access findings for a role (action untouched for N days)\n#   2. Prune to the used set (Access Analyzer can draft a policy from recent activity)\n#   3. Re-justify exceptions with owner + expiry (the L24/L26 time-boxed pattern)\n#   4. Repeat quarterly — decayed grants are breach surface with zero business value\n# NOTE: the simulator is a snapshot tool, NOT a testable decision API — the PBAC gap\n# this course keeps pointing at (synthesis: Lesson 18).</div>\n            </div>\n        \n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>⚠️ Critical Review Notes</h3>\n                <ul>\n                    <li><strong>Deny-wins is the one rule that cannot be misread:</strong> an explicit Deny at ANY layer beats every Allow. When a verdict surprises you, walk the five layers top-down — the deny is almost always somewhere you forgot (usually an SCP or a boundary).</li>\n                    <li><strong>Resource policies are the cross-account door:</strong> a bucket policy can grant access to identities in OTHER accounts. That is a feature (legit partner access) and a classic external-exposure finding — Access Analyzer's external-access view exists for exactly this.</li>\n                    <li><strong>Tags are policy, so tags need stewardship:</strong> ABAC-via-tags computes access from <code>project</code> tags — a mis-tagged bucket silently mis-grants. Tag hygiene is now an authorization invariant; who owns tagging, and what denies on missing tags?</li>\n                    <li><strong>What cloud IAM does well:</strong> org-wide guardrails (SCPs) you cannot talk your way out of, mature call audit (CloudTrail), zero PDP fleet to operate. What it does not do: a decision API you control, tests-as-code over decisions, portable policy. Lesson 18 turns that into the hybrid pattern.</li>\n                </ul>\n            </div>\n            \n            <div class=\"lesson-section\" style=\"background: rgba(139, 92, 246, 0.08); border-left: 4px solid var(--ai-purple); padding: 0.75rem 1rem; border-radius: 4px;\">\n                <strong>🎮 Try it in the Policy Lab →</strong> Run the default-deny scenarios — AWS effective permissions is the same deny-wins/allow-required logic. Use the controls under the canvas to switch scenarios and watch the verdict change.\n            </div>\n        \n        ",
+  "concepts": [
+    "Cloud IAM Policy Types",
+    "Policy Evaluation Logic",
+    "ABAC via Tags",
+    "IAM Access Analyzer",
+    "Least-Privilege Loop"
+  ],
+  "quiz": {
+    "id": "cloud_iam_aws_quiz",
+    "title": "AWS Authorization Quiz",
+    "passingScore": 60,
+    "sampleSize": 5,
+    "timeLimit": 420,
+    "questions": [
+      {
+        "id": "q1",
+        "type": "multiple-choice",
+        "question": "Identity policy allows s3:GetObject, the bucket policy allows it, an SCP explicitly denies s3:GetObject on that bucket, and the permission boundary allows everything. Verdict?",
+        "options": [
+          {
+            "text": "DENY — an explicit deny at any layer beats every allow",
+            "isCorrect": true
+          },
+          {
+            "text": "ALLOW — two allows outweigh one deny",
+            "isCorrect": false
+          },
+          {
+            "text": "ALLOW — the identity policy is most specific",
+            "isCorrect": false
+          },
+          {
+            "text": "ERROR — conflicting policies halt evaluation",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Deny-wins is unconditional in AWS's evaluation logic. Surprising verdicts almost always trace to a deny layer you forgot — SCPs and boundaries first.",
+        "difficulty": 2,
+        "concept": "Policy Evaluation Logic"
+      },
+      {
+        "id": "q2",
+        "type": "multiple-choice",
+        "question": "A brand-new action matches no policy anywhere (no allow, no deny). What happens?",
+        "options": [
+          {
+            "text": "Implicit deny — cloud IAM is default-deny; access needs an explicit allow somewhere",
+            "isCorrect": true
+          },
+          {
+            "text": "Allow until someone complains",
+            "isCorrect": false
+          },
+          {
+            "text": "Allow — S3 defaults to public for new objects",
+            "isCorrect": false
+          },
+          {
+            "text": "The API returns 500",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Same posture as every layer in this course: unmatched means denied. New resources are closed on arrival, opened deliberately.",
+        "difficulty": 1,
+        "concept": "Policy Evaluation Logic"
+      },
+      {
+        "id": "q3",
+        "type": "multiple-choice",
+        "question": "Which policy type is attached to the RESOURCE (not the identity) and can grant access across accounts?",
+        "options": [
+          {
+            "text": "Resource-based policy — e.g. an S3 bucket policy or KMS key policy",
+            "isCorrect": true
+          },
+          {
+            "text": "Identity-based policy",
+            "isCorrect": false
+          },
+          {
+            "text": "SCP",
+            "isCorrect": false
+          },
+          {
+            "text": "Permission boundary",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Resource policies live on the resource and can name principals in other accounts — legit partner access, and a classic external-exposure finding when mis-scoped.",
+        "difficulty": 2,
+        "concept": "Cloud IAM Policy Types"
+      },
+      {
+        "id": "q4",
+        "type": "multiple-choice",
+        "question": "40 projects each need per-project S3 read access. How does ABAC-via-tags avoid 40 roles/policies?",
+        "options": [
+          {
+            "text": "One policy whose condition matches aws:PrincipalTag/project to aws:ResourceTag/project — access computed from tags",
+            "isCorrect": true
+          },
+          {
+            "text": "One role per project, generated monthly",
+            "isCorrect": false
+          },
+          {
+            "text": "A wildcard Allow on all buckets",
+            "isCorrect": false
+          },
+          {
+            "text": "Tags cannot scope S3 access",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "The Lesson 2 role-explosion fix: attributes compute what roles enumerate. Caveat from the notes — mis-tagged resources mis-grant, so tag hygiene is an authorization invariant.",
+        "difficulty": 2,
+        "concept": "ABAC via Tags"
+      },
+      {
+        "id": "q5",
+        "type": "multiple-choice",
+        "question": "An IAM Access Analyzer unused-access finding reports an action last used 214 days ago. What is it?",
+        "options": [
+          {
+            "text": "A least-privilege candidate — evidence the grant has decayed; prune or re-justify with owner + expiry",
+            "isCorrect": true
+          },
+          {
+            "text": "A security incident requiring rotation",
+            "isCorrect": false
+          },
+          {
+            "text": "A bug — Access Analyzer cannot know usage",
+            "isCorrect": false
+          },
+          {
+            "text": "Proof the action is critical",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Unused access is the L5 review loop productized: grants decay toward usage, and findings tell you which ones decayed. Prune or re-justify — never ignore.",
+        "difficulty": 1,
+        "concept": "IAM Access Analyzer"
+      },
+      {
+        "id": "q6",
+        "type": "multiple-choice",
+        "question": "Post-migration, a deploy role's permissions are 40% unused. Correct response?",
+        "options": [
+          {
+            "text": "Shrink the role to the used set (Access Analyzer can draft from recent activity); re-justify exceptions with owner + expiry",
+            "isCorrect": true
+          },
+          {
+            "text": "Keep everything — removal feels risky",
+            "isCorrect": false
+          },
+          {
+            "text": "Convert the role to admin for simplicity",
+            "isCorrect": false
+          },
+          {
+            "text": "Wait for the next audit cycle",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Least privilege is a process: unused grants are breach surface with zero business value. The L24/L26 time-boxed-exception pattern applies to anything kept.",
+        "difficulty": 2,
+        "concept": "Least-Privilege Loop"
+      },
+      {
+        "id": "q7",
+        "type": "multiple-choice",
+        "question": "SCPs vs permission boundaries — what is the actual difference?",
+        "options": [
+          {
+            "text": "SCPs ceiling every identity in the org's OUs; boundaries ceiling one identity (delegation control)",
+            "isCorrect": true
+          },
+          {
+            "text": "They are the same feature with different names",
+            "isCorrect": false
+          },
+          {
+            "text": "Boundaries apply org-wide; SCPs apply per user",
+            "isCorrect": false
+          },
+          {
+            "text": "SCPs allow, boundaries deny",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Both are ceilings, not grants — the difference is scope: SCPs for the organization, boundaries for an individual identity (classically, to let teams delegate safely).",
+        "difficulty": 3,
+        "concept": "Cloud IAM Policy Types"
+      },
+      {
+        "id": "q8",
+        "type": "multiple-choice",
+        "question": "Why can't you unit-test AWS policy evaluation as code the way you test Rego/Cedar?",
+        "options": [
+          {
+            "text": "The evaluation logic is provider-internal — simulators are snapshots, not a testable decision API; test YOUR decision layer instead",
+            "isCorrect": true
+          },
+          {
+            "text": "You can — AWS provides opa test for IAM policies",
+            "isCorrect": false
+          },
+          {
+            "text": "You can't because JSON cannot be tested",
+            "isCorrect": false
+          },
+          {
+            "text": "You can't because policies are not versioned",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "This is the PBAC gap in one sentence: no decision API you control, no tests-as-code loop over decisions. Lesson 18 shows the hybrid that keeps cloud IAM's guardrails and adds a testable PDP.",
+        "difficulty": 2,
+        "concept": "Policy Evaluation Logic"
+      }
+    ]
+  },
+  "animation": {
+    "type": "default-deny-sim",
+    "title": "Effective Permissions: Deny Wins, Allow Required",
+    "description": "The same deny-wins/allow-required logic AWS composes across five policy layers",
+    "controls": [
+      "setDenyScenario",
+      "toggleDenyRules"
+    ]
+  }
+}

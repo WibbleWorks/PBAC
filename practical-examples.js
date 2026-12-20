@@ -1,4 +1,4 @@
-// PBAC Training Course - Policy Languages, Platforms & Capstones (Lessons 6-24)
+// PBAC Training Course - Policy Languages, Platforms & Capstones (Lessons 6-26)
 // =================================================================================
 // Hands-on OPA/Rego, Cedar, OpenFGA, Immuta, and PlainID with production guidance.
 // All vendor examples were critically reviewed against official docs (Sept 2026):
@@ -57,25 +57,27 @@ if (typeof COURSE_DATA === 'undefined') {
     }
 
     // =========================================================================
-    // PLATFORM SETUP GUIDES (version-pinned, last verified 2026-09)
+    // PLATFORM SETUP GUIDES — versions sourced from versions.js (single source
+    // of truth; Task 3 of docs/plans/2026-12-20-pbac-review-remediation.md).
+    // Full verification record: docs/VERIFY-2026-12.md (2026-12-20).
     // =========================================================================
     const POLICY_GUIDES = {
         opa: {
             name: 'Open Policy Agent',
-            description: 'General-purpose policy engine (APIs, K8s, CI)',
-            installation: 'curl -L -o opa https://openpolicyagent.org/downloads/v1.8.0/opa_darwin_arm64 && chmod +x opa',
-            helloWorld: 'opa version  # expect 1.x; opa run --server ./policies'
+            description: 'General-purpose policy engine (APIs, K8s, CI, data filtering, agent tool-calling)',
+            installation: `curl -L -o opa https://openpolicyagent.org/downloads/v${PBAC_VERSIONS.opa}/opa_darwin_arm64 && chmod +x opa`,
+            helloWorld: `opa version  # expect ${PBAC_VERSIONS.opa}; opa run --server ./policies`
         },
         cedar: {
             name: 'Cedar / Amazon Verified Permissions',
             description: 'App-focused language + managed PDP',
-            installation: 'cargo install cedar-policy-cli --version 4.11.2  # or: npm install -g @cedar-policy/cli@4.11.2 (verified 2026-09)',
+            installation: `cargo install cedar-policy-cli --version ${PBAC_VERSIONS.cedarCli}  # NOTE: there is NO npm package for the Cedar CLI (verified 2026-12) — cargo is the way`,
             helloWorld: 'cedar authorize --policies policies.cedar --entities entities.json --request request.json'
         },
         openfga: {
             name: 'OpenFGA',
             description: 'Zanzibar-style relationship engine',
-            installation: 'docker run -p 8080:8080 openfga/openfga:v1.9.0 run',
+            installation: `docker run -p 8080:8080 openfga/openfga:v${PBAC_VERSIONS.openfga} run  # keep >= v1.23.0: the Nov 2026 advisory batch is patched there (docs/VERIFY-2026-12.md §5)`,
             helloWorld: 'fga model write --store-id $STORE --file model.fga && fga tuple write ...'
         }
     };
@@ -117,7 +119,7 @@ allow if {
 # Narrow by design: GET only, exact allowlisted paths. A bare
 # path[0] == "public" check would also allow PUT/DELETE under /public/*
 # (including future non-idempotent endpoints) — every carve-out gets
-# its own deny-test (Lesson 20).
+# its own deny-test (Lesson 22).
 allow if {
     input.request.method == "GET"
     input.request.path in [["public", "health"], ["public", "version"]]
@@ -153,10 +155,11 @@ opa eval -i input.json -d request.rego 'data.policies.allow'
                 <h3>⚠️ Beginner Traps</h3>
                 <ul>
                     <li><strong>Undefined ≠ false:</strong> without a default, a typo'd field name silently denies. Good for security, miserable for debugging — add <code>deny_reason</code> helpers (Lesson 11).</li>
-                    <li><strong><code>in</code> needs Rego 1.x / future.keywords import on old OPA:</strong> pin your OPA version in CI (Lesson 20).</li>
+                    <li><strong><code>in</code> needs Rego 1.x / future.keywords import on old OPA:</strong> pin your OPA version in CI (Lesson 22).</li>
                     <li><strong>Input shape is a contract:</strong> document it; the PEP and the policy must agree, or rules silently miss.</li>
                 </ul>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">🎮 Real-tool bridge: <a href="https://play.openpolicyagent.org" target="_blank" rel="noopener">OPA Playground</a> (runs the <a href="https://www.openpolicyagent.org/projects/regal" target="_blank" rel="noopener">Regal</a> linter inline) — remember the shape difference taught above: the playground wraps your document under <code>{"input": ...}</code>; <code>opa eval -i</code> does not.</p>
             ${renderPolicyLab('Pick the three Rego scenarios and confirm which allow-rule (if any) fires.')}
         `,
 
@@ -226,7 +229,7 @@ opa eval -i input.json -d request.rego 'data.policies.allow'
                         { text: "By opening the file in a browser", isCorrect: false },
                         { text: "By POSTing {\"input\": {...}} wrapped to opa eval -i", isCorrect: false }
                     ],
-                    explanation: "opa eval is the documented fast loop and the basis of opa test suites in CI (Lesson 20).",
+                    explanation: "opa eval is the documented fast loop and the basis of opa test suites in CI (Lesson 22).",
                     difficulty: 1, concept: "OPA Eval"
                             },
                             {
@@ -561,6 +564,7 @@ unless {
                     <li><strong>Rego vs Cedar instinct check:</strong> Rego asks <em>is allow derivable?</em>; Cedar asks <em>does a permit match AND no forbid match?</em> Both default-deny; Cedar makes the override explicit.</li>
                 </ul>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">🎮 Real-tool bridge: <a href="https://cedarpolicy.com" target="_blank" rel="noopener">cedarpolicy.com</a> (language docs + examples). There is no official public Cedar playground — use the pinned CLI from this course's <code>versions.js</code> (<code>cedar authorize</code>) or the Amazon Verified Permissions console (requires an AWS account).</p>
             ${renderPolicyLab('Run the four photo scenarios: public vs private × owner vs stranger.')}
         `,
 
@@ -735,6 +739,7 @@ type document
                     <li><strong>Model versioning matters:</strong> changing <code>define</code> lines changes every past tuple's meaning. Version models like code and migrate tuples deliberately.</li>
                 </ul>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">🎮 Real-tool bridge: <a href="https://play.fga.dev" target="_blank" rel="noopener">OpenFGA Playground</a> (also ships with a local server at <code>localhost:3000/playground</code> — <a href="https://openfga.dev/docs/getting-started/setup-openfga/playground" target="_blank" rel="noopener">docs</a>). The caveat above still holds: contextual tuples and conditions are not playground material — integration-test those against a real server.</p>
             ${renderPolicyLab('Run the three check scenarios: direct editor, stranger, and team-transitive access.')}
         `,
 
@@ -954,7 +959,7 @@ namespace AcmeCorp
                 <ul>
                     <li><strong>Why not XACML XML in 2026:</strong> verbosity killed adoption, not the model. New codebases should not start in XACML — but you will inherit it in banks, hospitals, and governments, and this lesson is the decoder ring.</li>
                     <li><strong>Obligations need a PEP that honors them:</strong> an obligation the enforcer ignores is documentation, not control. Verify obligation handling in tests, not just decisions.</li>
-                    <li><strong>firstApplicable is order-sensitive:</strong> same hazard as middleware route tables (Lesson 19) — specific-first, tested overlaps.</li>
+                    <li><strong>firstApplicable is order-sensitive:</strong> same hazard as middleware route tables (Lesson 21) — specific-first, tested overlaps.</li>
                 </ul>
             </div>
             ${renderPolicyLab('Step a door-access request through target scoping, then condition, then combining.')}
@@ -1122,7 +1127,7 @@ opa build -b ./policies -o bundle.tar.gz   # ship one artifact
                 </ul>
             </div>
             ${renderPolicyLab('Compare sidecar vs gateway vs middleware latency and failure posture.')}
-            <div class="lesson-section"><p><strong>Choosing between these?</strong> Lesson 19 is the decision reference — it compares the three patterns on latency, blast radius, and code-change budget. This lesson is the setup; that lesson is the choice.</p></div>
+            <div class="lesson-section"><p><strong>Choosing between these?</strong> Lesson 21 is the decision reference — it compares the three patterns on latency, blast radius, and code-change budget. This lesson is the setup; that lesson is the choice.</p></div>
         `,
 
         concepts: ["Policy Bundles", "Data Injection API", "Decision API Paths", "Decision Logs and Reasons", "Decision Caching"],
@@ -1249,7 +1254,7 @@ opa build -b ./policies -o bundle.tar.gz   # ship one artifact
         subtitle: "Partial evaluation: decisions compiled to WHERE clauses",
         level: "advanced",
         number: 12,
-        estimatedTime: 70,
+        estimatedTime: 75,
         difficulty: 4,
         prerequisites: ["opa_production"],
 
@@ -1257,7 +1262,7 @@ opa build -b ./policies -o bundle.tar.gz   # ship one artifact
             <div class="lesson-section">
                 <h3>🔽 From Decisions to Filters</h3>
                 <p>Per-row PDP calls don't scale to analytics tables — and the warehouse can't call your sidecar per row. <strong>Partial evaluation</strong> compiles policy + known input into a residual query (e.g. SQL <code>WHERE</code>) the database enforces itself. Unknowns (row fields) stay symbolic; knowns (the requester's attributes) fold into constants. Verified against the OPA filtering docs:</p>
-                ${createCodeBlock(`# Last verified: 2026-09 vs OPA docs /filtering + REST /v1/compile
+                ${createCodeBlock(`# Last verified: 2026-12 vs OPA docs /filtering + REST API reference
 # METADATA
 # scope: package
 # compile:
@@ -1269,10 +1274,13 @@ include if {
     input.employees.department == input.user.department  # unknown == known -> SQL
 }
 
-# POST /v1/compile/filters/include  {"input": {"user": {...director, engineering...}}}
-# Enterprise OPA SQL shape: { "result": { "query": "WHERE employees.department = 'engineering'" } }
-# OSS OPA 1.8 shape:        { "result": {"queries": [...], "support": [...] } }  (Rego AST + translator)
-# The app appends the filter: SELECT name, salary FROM employees $FILTER;`, 'rego', 'Partial eval: knowns fold, unknowns become SQL')}
+# POST /v1/compile/filters/include   {"input": {"user": {...director, engineering...}}}
+#   Accept: application/vnd.opa.sql.postgresql+json   (# also .mysql / .sqlite / .sqlserver)
+#   Accept: application/vnd.opa.ucast.all+json        (# portable AST: .minimal / .linq / .prisma)
+# SQL/UCAST generation is in OSS OPA now (ported from Enterprise OPA; requires OPA >= 1.9.0 —
+# this course pins 1.23.3 in versions.js). The old "OSS returns an AST, Enterprise returns SQL"
+# split no longer describes current releases.
+# The app appends the filter: SELECT name, salary FROM employees $FILTER;`, 'rego', 'Partial eval: knowns fold, unknowns become SQL (dialect chosen by Accept header)')}
             </div>
 
             <div class="lesson-section">
@@ -1281,19 +1289,37 @@ include if {
             </div>
 
             <div class="lesson-section">
-                <h3>🎭 Masking at Compile Time (Enterprise API)</h3>
-                <p>Scope this precisely: on <strong>Enterprise OPA</strong>, the expanded compile API accepts a <code>maskRule</code> and can return SQL-shaped <code>{"result": {"query": "..."}}</code> — columns the policy masks become projections, not just filters. On <strong>OSS OPA 1.8</strong> (pinned in this course), <code>/v1/compile</code> returns <code>{"result": {"queries": [...], "support": ...}}</code> — a Rego AST your translator turns into SQL. Filters decide <em>which rows</em>; masks decide <em>which columns</em> — the Immuta split (Lesson 17) reproduced inside OPA's compiler.</p>
+                <h3>🎭 Masking at Compile Time (mask_rule annotation)</h3>
+                <p>Historical note: masking once required Enterprise OPA — that split is over. SQL (and UCAST/Lucene) generation was <strong>ported into OSS OPA</strong>, and column masking is a first-class, documented part of the same workflow: declare a <code>mask_rule</code> in the package's <code>compile</code> metadata and the compile response carries a mask object alongside the query. Only the <code>replace</code> masking function is supported today:</p>
+                ${createCodeBlock(`# Last verified: 2026-12-20 vs OPA docs /filtering/column-masks — compiles under opa check
+package filters
+
+# METADATA
+# scope: document
+# compile:
+#   unknowns: ["input.tickets"]
+#   mask_rule: data.filters.masks
+default include := true
+
+# Default-deny masking: mask ticket descriptions...
+default masks.tickets.description.replace.value := "<description>"
+# ...unless the user is an admin (empty object = "show value")
+masks.tickets.description.replace.value := {} if {
+  "admin" in data.roles[input.tenant][input.user]
+}`, 'rego', 'Column masking: mask_rule annotation + replace-value masks (OSS-documented)')}
+                <p>Request with <code>Accept: application/vnd.opa.ucast.all+json</code> → <code>{"result": {"query": {...}, "masks": {"tickets": {"description": {"replace": {"value": "..."}}}}}}</code>. Filters decide <em>which rows</em>; masks decide <em>which columns</em> — the Immuta split (Lesson 19) reproduced inside OPA's compiler. Note the empty-object "show value" escape hatch in the default-deny pattern: that hole is itself a policy decision, and it deserves the same review as any permit rule.</p>
             </div>
 
             <div class="lesson-section">
                 <h3>🔍 Critical Review Notes</h3>
                 <ul>
                     <li><strong>Residual queries need review like policies:</strong> a compiled <code>WHERE true</code> (over-permissive unknowns) is a breach in SQL clothing. Log compiled filters, sample them, alert on tautologies (e.g. alert when <code>query LIKE '%WHERE 1=1%' OR query LIKE '%WHERE true%' OR query NOT LIKE '%WHERE%'</code>).</li>
-                    <li><strong>Translators are unsound until reviewed:</strong> OSS <code>/v1/compile</code> returns a Rego AST — your translator turns it into SQL. Never string-concat raw attribute values into SQL (injection); use bound parameters. Review the translator like policy code.</li>
-                    <li><strong>Not every rule compiles:</strong> rules with side effects, iteration over unknowns, or non-relational logic may refuse partial eval. Keep filter-path rules relational and simple; keep the exotic logic on the per-request path. Builtins that commonly break partial-eval: <code>http.send</code>, <code>walk</code> over unknowns, time/date arithmetic on unknowns, custom functions over unknowns — verify against OPA 1.8 filtering docs for your pinned version.</li>
+                    <li><strong>Generated queries are still policy:</strong> OPA now emits SQL dialects directly, but the UCAST path leaves the final translation to your code — unsound until reviewed — and emitted SQL embeds the requester's attributes as literals. Check how your OPA version emits values, never hand-concat attributes into SQL downstream, and review generated filters like policy code (the tautology alert above applies to every dialect).</li>
+                    <li><strong>Not every rule compiles:</strong> rules with side effects, iteration over unknowns, or non-relational logic may refuse partial eval. Keep filter-path rules relational and simple; keep the exotic logic on the per-request path. Builtins that commonly break partial-eval: <code>http.send</code>, <code>walk</code> over unknowns, time/date arithmetic on unknowns, custom functions over unknowns — the fragment page documents the supported subset per target (SQLite/MySQL also drop <code>startswith</code>/<code>endswith</code>/<code>contains</code>: their <code>LIKE</code> is case-insensitive by default and does not match Rego semantics).</li>
                     <li><strong>Freshness still applies:</strong> compiled filters embed the requester's attributes at compile time — recompile per request (or per attribute change), never cache across revocations.</li>
                 </ul>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">🎮 Real-tool bridge: <a href="https://openpolicyagent.org/docs/filtering" target="_blank" rel="noopener">OPA data-filtering docs</a> — <a href="https://openpolicyagent.org/docs/filtering/fragment" target="_blank" rel="noopener">the valid fragment</a>, <a href="https://openpolicyagent.org/docs/filtering/column-masks" target="_blank" rel="noopener">column masks</a>, <a href="https://openpolicyagent.org/docs/filtering/ucast-syntax" target="_blank" rel="noopener">UCAST syntax</a>, and the <a href="https://openpolicyagent.org/docs/filtering/tutorial-sql-filtering" target="_blank" rel="noopener">SQL tutorial</a> this lesson mirrors.</p>
             ${renderPolicyLab('Preview masking outcomes per role before implementing.')}
         `,
 
@@ -1344,7 +1370,7 @@ include if {
                 },
                 {
                     id: "q4", type: "multiple-choice",
-                    question: "What does the compile API's maskRule option produce?",
+                    question: "What does the compile metadata's mask_rule annotation produce?",
                     options: [
                         { text: "Column projections (masking) alongside row filters", isCorrect: true },
                         { text: "Faster network speeds", isCorrect: false },
@@ -1592,7 +1618,7 @@ forbid (
         subtitle: "Models API, writes, checks, and list-objects",
         level: "advanced",
         number: 14,
-        estimatedTime: 70,
+        estimatedTime: 75,
         difficulty: 3,
         prerequisites: ["openfga_foundations"],
 
@@ -1611,7 +1637,7 @@ export MODEL_ID=$(fga model write --store-id $STORE --file model.fga | grep -o '
 # --model-id is required once a store holds more than one model version;
 # always pass it (copy-paste without it breaks after the second model write)
 fga tuple write --store-id $STORE --model-id $MODEL_ID user:anne editor document:Q3
-fga check --store-id $STORE --model-id $MODEL_ID user:anne viewer document:Q3
+fga query check --store-id $STORE --model-id $MODEL_ID user:anne viewer document:Q3
 # -> {"allowed": true}   (editor => viewer, concentric)`, 'bash', 'OpenFGA lifecycle: store, model, tuples, check')}
             </div>
 
@@ -1639,10 +1665,21 @@ condition office_hours(ip: string, now: string) {
                     <li><strong>List-objects before check-storms:</strong> rendering <em>all docs anne can view</em> via per-doc checks is N+1 authorization; list-objects is the designed path. Bound it like any listing: type + relation filters, pagination, and product limits (see quiz q7 — unbounded reverse queries are a DoS vector).</li>
                 </ul>
             </div>
+
+            <div class="lesson-section">
+                <h3>🛡️ Engines Fail Open Too (Advisory Hygiene)</h3>
+                <p>Everything so far covers <em>your</em> mistakes: wrong tuples, stale caches, fail-open configs. There is a third failure class you cannot policy around — <strong>bugs in the engine itself</strong>. OpenFGA's 2026 advisory record is the case study: cache-key collisions that return wrong verdicts (CVE-2026-34972, BatchCheck dedup; CVE-2026-41131 and CVE-2026-33729, conditional-tuple caching — each patched in a point release during 2026), then a November 2026 batch of incorrect-authorization advisories that all required upgrading to v1.23.0. A PDP that quietly returns ALLOW because of a cache-key collision is a fail-open bug wearing an authorization engine's clothing.</p>
+                <ul>
+                    <li><strong>Subscribe to advisories:</strong> watch GitHub security advisories for every engine in your estate (OPA, Cedar, OpenFGA, Gatekeeper) and treat them like CVEs in your own code — because they are.</li>
+                    <li><strong>Pin and bump deliberately:</strong> run the pinned version (this course's versions.js tracks the current release), upgrade on your schedule after testing — never <code>:latest</code>.</li>
+                    <li><strong>Replay the decision corpus on every engine bump:</strong> the decision-diff harness from Lesson 22 is not only for policy changes — run it against the new engine version too. Verdict flips from an engine upgrade need the same one-line justification as policy flips.</li>
+                    <li><strong>Test the cache path when advisories mention caching:</strong> exercise a cached check twice with different inputs — that is exactly the shape of the collision bugs above.</li>
+                </ul>
+            </div>
             ${renderPolicyLab('Trace how team-transitive paths resolve through two hops.')}
         `,
 
-        concepts: ["Model Versioning", "Tuple Writes and Revocation", "List-Objects", "Contextual Tuples", "Cache Invalidation on Revoke"],
+        concepts: ["Model Versioning", "Tuple Writes and Revocation", "List-Objects", "Contextual Tuples", "Cache Invalidation on Revoke", "Engine Advisory Hygiene", "Upgrade Decision-Diff"],
 
         quiz: {
             id: "fga_prod_quiz",
@@ -1746,6 +1783,30 @@ condition office_hours(ip: string, now: string) {
                                 ],
                                 explanation: "Relation renames reinterpret stored tuples. Expand-migrate-contract, exactly like database schemas.",
                                 difficulty: 1, concept: "Model Versioning"
+                            },
+                            {
+                                id: "q9", type: "multiple-choice",
+                                question: "You bumped OpenFGA across a minor version. The test suite is green, but a canary user's check silently flipped from deny to allow. What should have caught this?",
+                                options: [
+                                    { text: "Replaying the decision corpus against the new engine version — engine bumps need the same decision-diff gate as policy changes", isCorrect: true },
+                                    { text: "Nothing — a green unit-test suite means the upgrade is safe", isCorrect: false },
+                                    { text: "Nothing — engine upgrades never change semantics", isCorrect: false },
+                                    { text: "A server restart — restarts clear bad caches", isCorrect: false }
+                                ],
+                                explanation: "The 2026 OpenFGA advisories (cache-key collisions, conditional-tuple caching) flipped verdicts under green test suites. Replay the decision corpus on the new engine version before the bump ships (Lesson 22).",
+                                difficulty: 2, concept: "Upgrade Decision-Diff"
+                            },
+                            {
+                                id: "q10", type: "multiple-choice",
+                                question: "An OpenFGA advisory reports that conditional-tuple caching can collide cache keys and return the wrong verdict. Correct response?",
+                                options: [
+                                    { text: "Treat it like a CVE in your own code: upgrade promptly, and add a regression test exercising the cached path twice with different inputs", isCorrect: true },
+                                    { text: "Wait for the next major release — vendors only fix bugs in majors", isCorrect: false },
+                                    { text: "Cache collisions are a performance issue, not a security issue", isCorrect: false },
+                                    { text: "Roll tuples back to before the advisory date", isCorrect: false }
+                                ],
+                                explanation: "An engine returning the wrong verdict is fail-open in the authorization path. Subscribe to engine advisories, bump pinned versions deliberately, and test the cached path — collision bugs are exactly that shape.",
+                                difficulty: 2, concept: "Engine Advisory Hygiene"
                             }
                         ]
                     },
@@ -1758,24 +1819,55 @@ condition office_hours(ip: string, now: string) {
     };
 
     // =========================================================================
-    // LESSON 15: Kubernetes Admission with Gatekeeper
+    // LESSON 15: Kubernetes Authorization End-to-End
     // =========================================================================
     COURSE_DATA.levels.advanced.lessons.k8s_gatekeeper = {
         id: "k8s_gatekeeper",
-        title: "K8s Admission with Gatekeeper",
-        subtitle: "ConstraintTemplates, Constraints, and deny",
+        title: "Kubernetes Authorization End-to-End",
+        subtitle: "RBAC, Pod Security Admission, and the admission-engine choice (VAP/Kyverno/Gatekeeper)",
         level: "advanced",
         number: 15,
-        estimatedTime: 70,
+        estimatedTime: 90,
         difficulty: 4,
         prerequisites: ["opa_production"],
 
         content: `
             <div class="lesson-section">
-                <h3>🚪 Policy at the Cluster Door</h3>
+                <h3>🧭 Three Layers of Kubernetes Authorization</h3>
                 <p><strong>Requires:</strong> basic Pod/YAML familiarity (reading <code>spec.containers</code>). No cluster needed — review the manifests statically.</p>
-                <p>Admission control is authorization for the orchestrator: every create/update to the API server passes Gatekeeper's webhook before etcd. Two objects: a <strong>ConstraintTemplate</strong> (the Rego rule, written once) and <strong>Constraints</strong> (instances with parameters and match scope, written per team). Verified against Gatekeeper docs and library patterns:</p>
-                ${createCodeBlock(`# Last verified: 2026-09 vs Gatekeeper docs (ConstraintTemplate + library)
+                <p>Kubernetes authorization is not one mechanism — it is three, stacked in the API server's request path before etcd. Teams that configure only one layer have two unguarded doors:</p>
+                <ul>
+                    <li><strong>RBAC — who may ask.</strong> Verb-based API authorization: <code>Role</code>/<code>ClusterRole</code> list the verbs (<code>get</code>, <code>list</code>, <code>delete</code>…), <code>RoleBinding</code>/<code>ClusterRoleBinding</code> attach them to users or service accounts; <code>aggregationRule</code> lets extension APIs roll their ClusterRoles into yours. It decides whether a request may reach the API at all — never what shape the object is. Check any identity in one line: <code>kubectl auth can-i --as system:serviceaccount:payments:deployer delete deployments -n payments</code>; the API also evaluates <code>SubjectAccessReview</code> objects for programmatic answers.</li>
+                    <li><strong>Pod Security Admission (PSA) — the built-in pod gate.</strong> Namespace labels (<code>pod-security.kubernetes.io/enforce|audit|warn</code>) apply the <code>privileged</code>/<code>baseline</code>/<code>restricted</code> levels in-process. PSA is the supported replacement for Pod Security Policies, which were <strong>removed in Kubernetes 1.25</strong> — course material or guides still enforcing PSP are stale on arrival. No controller to run; no webhook availability to fail.</li>
+                    <li><strong>Admission policy — what may be persisted.</strong> Object-content rules at the door, via in-process CEL (<strong>ValidatingAdmissionPolicy</strong>, GA in K8s 1.30) or webhook engines (<strong>Kyverno</strong>, <strong>Gatekeeper</strong>). This is where the rest of the lesson lives — and where the engine choice is a real decision (below).</li>
+                </ul>
+                ${createCodeBlock(`# Last verified: 2026-12 vs Kubernetes RBAC docs (aggregation + SubjectAccessReview)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: payments
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]   # verbs, not nouns — least privilege at the API layer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: aggregated-pod-reader
+  labels:
+    rbac.example.com/aggregate-to-pod-reader: "true"   # picked up by aggregationRule below
+# ...and on the Role that should absorb it:
+# aggregationRule:
+#   clusterRoleSelectors:
+#     - matchLabels: { rbac.example.com/aggregate-to-pod-reader: "true" }`, 'yaml', 'RBAC: verbs + bindings + aggregation (the layer PSA and admission sit on top of)')}
+            </div>
+
+            <div class="lesson-section">
+                <h3>🚪 Policy at the Cluster Door (the Rego path: Gatekeeper)</h3>
+                <p>Admission control is authorization for the orchestrator: with a webhook engine, every create/update to the API server passes the engine's webhook before etcd. This lesson keeps Gatekeeper as the worked example — the most established Rego path — but read it as one of three engines (VAP/Kyverno/Gatekeeper decision table below), not the only door. Two objects: a <strong>ConstraintTemplate</strong> (the Rego rule, written once) and <strong>Constraints</strong> (instances with parameters and match scope, written per team). Verified against Gatekeeper docs and library patterns:</p>
+                ${createCodeBlock(`# Last verified: 2026-12-20 vs Gatekeeper docs (ConstraintTemplate, Rego v1) — compiles under opa check
 apiVersion: templates.gatekeeper.sh/v1
 kind: ConstraintTemplate
 metadata:
@@ -1791,16 +1883,22 @@ spec:
           type: object
   targets:
     - target: admission.k8s.gatekeeper.sh
-      rego: |
-        package k8sallowedrepos
-        # Library pattern: ALL container lists, or init/ephemeral bypass you
-        all_containers[c] { c := input.review.object.spec.containers[_] }
-        all_containers[c] { c := input.review.object.spec.initContainers[_] }
-        all_containers[c] { c := input.review.object.spec.ephemeralContainers[_] }
-        violation[{"msg": msg}] if {
-          not startswith(all_containers[_].image, "corp-registry.example.com/")
-          msg := sprintf("image %v is not from the allowlisted registry", [all_containers[_].image])
-        }`, 'rego', 'ConstraintTemplate: CRD + all-containers violation (verified pattern)')}
+      code:
+        - engine: Rego
+          source:
+            version: "v1"        # Gatekeeper's legacy targets[].rego field runs Rego v0
+            rego: |
+              package k8sallowedrepos
+              # Library pattern: ALL container lists, or init/ephemeral bypass you
+              all_containers contains c if { c := input.review.object.spec.containers[_] }
+              all_containers contains c if { c := input.review.object.spec.initContainers[_] }
+              all_containers contains c if { c := input.review.object.spec.ephemeralContainers[_] }
+              violation contains {"msg": msg} if {
+                some c in all_containers       # bind the container: a wildcard inside \`not\` is unsafe
+                not startswith(c.image, "corp-registry.example.com/")
+                msg := sprintf("image %v is not from the allowlisted registry", [c.image])
+              }`, 'rego', 'ConstraintTemplate: CRD + all-containers violation (Rego v1 via code[].source.version)')}
+                <p><strong>Rego-version trap (verified on OPA 1.23):</strong> Gatekeeper's old <code>targets[].rego</code> field defaults to <strong>Rego v0</strong>, so a v1 template must use the <code>code</code>/<code>source</code> form with <code>version: "v1"</code> (supported since Gatekeeper 3.19 — this course pins 3.24.0). And a wildcard inside <code>not</code> is unsafe in <em>both</em> dialects: <code>not startswith(all_containers[_].image, …)</code> fails to compile (<code>var _ is unsafe</code>) — bind the container with <code>some c in all_containers</code> first. Run <code>opa check</code> on the extracted <code>rego</code> body before the template reaches the cluster.</p>
                 ${createCodeBlock(`apiVersion: constraints.gatekeeper.sh/v1beta1
 kind: K8sAllowedRepos
 metadata:
@@ -1826,14 +1924,29 @@ spec:
                     <li><strong>Scope with namespaceSelector, plan webhook failure:</strong> prefer <code>namespaceSelector</code>/label scoping over name lists; and decide the webhook failure policy up front (fail-closed blocks deploys during Gatekeeper outages — rehearse it, or the first outage decides for you).</li>
                 </ul>
             </div>
+            <div class="lesson-section">
+                <h3>⚖️ The Admission-Engine Choice (VAP vs Kyverno vs Gatekeeper)</h3>
+                <p>Three credible engines, three different operational bills. Pick by what you need, not by habit:</p>
+                <table>
+                    <thead><tr><th></th><th>ValidatingAdmissionPolicy (CEL)</th><th>Kyverno</th><th>Gatekeeper (Rego)</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>What it is</strong></td><td>In-process, CEL-based validation native to the API server (GA in K8s 1.30, May 2024)</td><td>YAML policy engine behind a webhook; mutation + image verification built in</td><td>Rego admission webhook from the OPA project (v3.24 embeds OPA 1.23; actively maintained)</td></tr>
+                        <tr><td><strong>Dependencies</strong></td><td>None — ships with the cluster</td><td>Controller + webhook to install, test, upgrade</td><td>Controller + webhook to install, test, upgrade</td></tr>
+                        <tr><td><strong>Sweet spot</strong></td><td>Simple declarative validation ("no :latest", "team label required"), paramBinding, policy reports</td><td>Mutations (digest pinning, label injection), verifyImages signature checks, YAML authoring for platform teams</td><td>Deep Rego logic, cross-object rules, orgs with existing OPA/Rego skills, the constraint library ecosystem</td></tr>
+                        <tr><td><strong>Watch out</strong></td><td>CEL expressiveness ceiling; validation only — no mutation</td><td>Another engine to operate; webhook failure policy matters</td><td>Webhook availability is a cluster dependency — rehearse the failure policy (fail-closed blocks deploys during outages)</td></tr>
+                    </tbody>
+                </table>
+                <p><strong>Decision heuristic:</strong> stock cluster + simple validation rules → <strong>VAP first</strong> (zero dependencies, in-process, no webhook-availability failure mode). Need mutation or image-signature verification → <strong>Kyverno</strong> (or Gatekeeper's Assign/AssignImage). Heavy Rego, cross-object joins, existing OPA investment → <strong>Gatekeeper</strong>. The ecosystems are converging: Gatekeeper v3.24 can generate a ValidatingAdmissionPolicy per Constraint (<code>--vap-generation-mode=constraint</code>), and GCP IAM conditions use the same CEL — the language is becoming the common currency across the estate.</p>
+                <p>Whatever engine: the review posture from this lesson applies unchanged — <strong>dry-run/audit before deny</strong>, all-container coverage, namespace scoping that never locks out the policy infrastructure itself, and mutation treated as a second write path.</p>
+            </div>
             ${renderPolicyLab('Compare sidecar vs gateway vs admission: who decides, when, with what blast radius.')}
         `,
 
-        concepts: ["Admission Control", "ConstraintTemplates", "Constraint Scope", "Dry-Run First", "Container Coverage", "Mutation Review"],
+        concepts: ["Admission Control", "ConstraintTemplates", "Constraint Scope", "Dry-Run First", "Container Coverage", "Mutation Review", "K8s RBAC", "Pod Security Admission", "Admission Engine Choice"],
 
         quiz: {
             id: "gatekeeper_quiz",
-            title: "Gatekeeper Quiz",
+            title: "Kubernetes Authorization Quiz",
             passingScore: 60,
             sampleSize: 5,
             timeLimit: 420,
@@ -1933,6 +2046,42 @@ spec:
                     ],
                     explanation: "Dry-run is measurement mode. The log it produces is the evidence base for flipping to deny.",
                     difficulty: 1, concept: "Dry-Run First"
+                },
+                {
+                    id: "q9", type: "multiple-choice",
+                    question: "A service account can GET pods in payments, but a deploy script fails with 'forbidden' on delete. Which objects decide that, and what is the one-line check?",
+                    options: [
+                        { text: "Role/ClusterRole (verbs) + RoleBinding/ClusterRoleBinding (who gets them); check with kubectl auth can-i --as <identity> delete deployments -n payments", isCorrect: true },
+                        { text: "A Gatekeeper Constraint — RBAC has no delete verb", isCorrect: false },
+                        { text: "The PodSecurityPolicy — removed, but still enforced", isCorrect: false },
+                        { text: "A ValidatingAdmissionPolicy — RBAC cannot express delete", isCorrect: false }
+                    ],
+                    explanation: "RBAC is verb-based API authorization: Roles list verbs, bindings attach them to identities, and `kubectl auth can-i --as` answers 'what can this identity do' in one line. Admission policy is a separate layer that gates object content.",
+                    difficulty: 2, concept: "K8s RBAC"
+                },
+                {
+                    id: "q10", type: "multiple-choice",
+                    question: "A cluster guide still enforces Pod Security Policies. Why is that wrong on a modern cluster, and what replaced it?",
+                    options: [
+                        { text: "PSP was removed in Kubernetes 1.25 — Pod Security Admission (namespace labels: privileged/baseline/restricted × enforce/audit/warn) is the built-in replacement", isCorrect: true },
+                        { text: "PSP still works; it is only deprecated in name", isCorrect: false },
+                        { text: "Kyverno replaced PSP as a paid feature", isCorrect: false },
+                        { text: "PSP was replaced by NetworkPolicies", isCorrect: false }
+                    ],
+                    explanation: "PSP is gone (removed in 1.25). PSA is built into the API server — no controller to run — and enforces pod-security levels per namespace via labels. Guides still enforcing PSP are a staleness red flag.",
+                    difficulty: 2, concept: "Pod Security Admission"
+                },
+                {
+                    id: "q11", type: "multiple-choice",
+                    question: "Stock cluster; you need 'no :latest image tags' + 'require a team label'. No mutation, minimal ops burden. Which admission engine?",
+                    options: [
+                        { text: "ValidatingAdmissionPolicy (CEL) — GA since K8s 1.30, in-process, zero dependencies; reach for Kyverno/Gatekeeper when you need mutation, image verification, or deep Rego", isCorrect: true },
+                        { text: "Gatekeeper — it is the only real admission controller", isCorrect: false },
+                        { text: "Kyverno — CEL-based policies are deprecated", isCorrect: false },
+                        { text: "None — admission policy is obsolete since PSA", isCorrect: false }
+                    ],
+                    explanation: "For simple declarative validation, native VAP is the zero-dependency default (no webhook to keep alive, no failure policy to rehearse). Webhook engines earn their ops burden with mutation (Kyverno, Gatekeeper Assign/AssignImage), verifyImages, or complex Rego. Gatekeeper v3.24 can even generate VAPs from Constraints — the ecosystems are converging.",
+                    difficulty: 3, concept: "Admission Engine Choice"
                 }
             ]
         },
@@ -2140,14 +2289,391 @@ no_violations if { count(deny_run_as_root) == 0 }
     };
 
     // =========================================================================
-    // LESSON 17: Immuta Data Policies
+    // LESSON 17: Cloud IAM I — AWS Authorization (M1, Dec 2026 remediation)
+    // =========================================================================
+    COURSE_DATA.levels.advanced.lessons.cloud_iam_aws = {
+        id: "cloud_iam_aws",
+        title: "Cloud IAM I: AWS Authorization",
+        subtitle: "Policy types, evaluation logic, tag-based ABAC, and the least-privilege loop",
+        level: "advanced",
+        number: 17,
+        estimatedTime: 60,
+        difficulty: 3,
+        prerequisites: ["pbac_business_case"],
+
+        content: `
+            <div class="lesson-section">
+                <h3>🏛️ The Plane You Already Run</h3>
+                <p>Most estates' first authorization system is not OPA or Cedar — it is cloud IAM. It is genuinely policy-based (versioned JSON documents, reviewable in Git, scoped per team), and for many organizations it is the <em>only</em> authorization layer that exists. This lesson pair teaches it as the baseline it is: what AWS/GCP/Azure IAM do well, where their models stop short of PBAC as this course defines it (synthesis in Lesson 18), and the hybrid pattern that uses both.</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🧩 The Policy Vocabulary, One Evaluation Logic</h3>
+                <p>AWS authorization composes several policy types into one effective-permissions verdict. The evaluation logic is AWS-internal — you cannot run it as code — but its shape is learnable, and getting it wrong is how "I allowed it" meetings happen:</p>
+                ${createCodeBlock(`# Last verified: 2026-12 vs AWS IAM docs (policy evaluation logic) + S3 ABAC patterns
+# Effective permissions — order of authority:
+#   1. explicit Deny ANYWHERE (identity, resource, SCP, boundary, session) -> wins, period
+#   2. SCP: the org ceiling — what no account/role in the OU can ever exceed
+#   3. permission boundary: a single identity's individual ceiling (delegation control)
+#   4. Allow: at least one Allow across identity + resource policies must exist
+#   5. nothing matches -> implicit deny (default-deny — like every layer in this course)
+#
+# Tag-based ABAC — one policy covers every project (the Lesson 2 role-explosion fix):
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "OwnProjectOnly",
+    "Effect": "Allow",
+    "Action": ["s3:GetObject"],
+    "Resource": "arn:aws:s3:::proj-*",
+    "Condition": { "StringEquals": { "aws:ResourceTag/project": "\${aws:PrincipalTag/project}" } }
+  }]
+}
+# aws:PrincipalTag/project (caller) must equal aws:ResourceTag/project (bucket).
+# 40 projects, one policy — access is COMPUTED from tags, not enumerated in roles.`, 'json', 'AWS effective permissions: deny-wins, allow-required, tags compute')
+                }
+                <p>The vocabulary: <strong>identity-based policies</strong> (attached to users/roles), <strong>resource-based policies</strong> (attached to resources — S3 bucket policies, KMS key policies; they can grant across accounts), <strong>SCPs</strong> (Organizations guardrails), <strong>RCPs</strong> (resource control policies, Nov 2024+: org-wide ceilings on what resources may expose — e.g. "no principal outside the org may access this bucket" regardless of bucket policy; S3/KMS/SQS/Secrets Manager/STS at launch, more services added since — check current coverage before relying on an RCP for a specific service), <strong>permission boundaries</strong> (per-identity max), and <strong>tag conditions</strong> (ABAC). An S3 bucket policy + an identity policy must BOTH allow for cross-account access — each side alone is half a verdict.</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🔬 The Least-Privilege Loop (Access Analyzer)</h3>
+                <p>Lesson 5 said least privilege is a process, not a launch state. AWS productized the process: <strong>IAM Access Analyzer</strong> unused-access findings show per-action last-used timestamps, external-access findings flag grants reachable from outside your account, and the policy simulator answers "what would this identity be allowed?" as a snapshot.</p>
+                ${createCodeBlock(`# Last verified: 2026-12 vs AWS docs — IAM Access Analyzer (console flow; CLI shapes change — verify)
+# Console: IAM -> Access Analyzer -> Unused access -> per-role, per-action last-accessed.
+# The L5 review loop, productized:
+#   1. List unused-access findings for a role (action untouched for N days)
+#   2. Prune to the used set (Access Analyzer can draft a policy from recent activity)
+#   3. Re-justify exceptions with owner + expiry (the L24/L26 time-boxed pattern)
+#   4. Repeat quarterly — decayed grants are breach surface with zero business value
+# NOTE: the simulator is a snapshot tool, NOT a testable decision API — the PBAC gap
+# this course keeps pointing at (synthesis: Lesson 18).`, 'bash', 'Unused-access findings: the least-privilege process, productized')}
+            </div>
+
+            <div class="lesson-section">
+                <h3>⚠️ Critical Review Notes</h3>
+                <ul>
+                    <li><strong>Deny-wins is the one rule that cannot be misread:</strong> an explicit Deny at ANY layer beats every Allow. When a verdict surprises you, walk the five layers top-down — the deny is almost always somewhere you forgot (usually an SCP or a boundary).</li>
+                    <li><strong>Resource policies are the cross-account door:</strong> a bucket policy can grant access to identities in OTHER accounts. That is a feature (legit partner access) and a classic external-exposure finding — Access Analyzer's external-access view exists for exactly this.</li>
+                    <li><strong>Tags are policy, so tags need stewardship:</strong> ABAC-via-tags computes access from <code>project</code> tags — a mis-tagged bucket silently mis-grants. Tag hygiene is now an authorization invariant; who owns tagging, and what denies on missing tags?</li>
+                    <li><strong>What cloud IAM does well:</strong> org-wide guardrails (SCPs) you cannot talk your way out of, mature call audit (CloudTrail), zero PDP fleet to operate. What it does not do: a decision API you control, tests-as-code over decisions, portable policy. Lesson 18 turns that into the hybrid pattern.</li>
+                </ul>
+            </div>
+            ${renderPolicyLab('Run the default-deny scenarios — AWS effective permissions is the same deny-wins/allow-required logic.')}
+        `,
+
+        concepts: ["Cloud IAM Policy Types", "Policy Evaluation Logic", "ABAC via Tags", "IAM Access Analyzer", "Least-Privilege Loop"],
+
+        quiz: {
+            id: "cloud_iam_aws_quiz",
+            title: "AWS Authorization Quiz",
+            passingScore: 60,
+            sampleSize: 5,
+            timeLimit: 420,
+            questions: [
+                {
+                    id: "q1", type: "multiple-choice",
+                    question: "Identity policy allows s3:GetObject, the bucket policy allows it, an SCP explicitly denies s3:GetObject on that bucket, and the permission boundary allows everything. Verdict?",
+                    options: [
+                        { text: "DENY — an explicit deny at any layer beats every allow", isCorrect: true },
+                        { text: "ALLOW — two allows outweigh one deny", isCorrect: false },
+                        { text: "ALLOW — the identity policy is most specific", isCorrect: false },
+                        { text: "ERROR — conflicting policies halt evaluation", isCorrect: false }
+                    ],
+                    explanation: "Deny-wins is unconditional in AWS's evaluation logic. Surprising verdicts almost always trace to a deny layer you forgot — SCPs and boundaries first.",
+                    difficulty: 2, concept: "Policy Evaluation Logic"
+                },
+                {
+                    id: "q2", type: "multiple-choice",
+                    question: "A brand-new action matches no policy anywhere (no allow, no deny). What happens?",
+                    options: [
+                        { text: "Implicit deny — cloud IAM is default-deny; access needs an explicit allow somewhere", isCorrect: true },
+                        { text: "Allow until someone complains", isCorrect: false },
+                        { text: "Allow — S3 defaults to public for new objects", isCorrect: false },
+                        { text: "The API returns 500", isCorrect: false }
+                    ],
+                    explanation: "Same posture as every layer in this course: unmatched means denied. New resources are closed on arrival, opened deliberately.",
+                    difficulty: 1, concept: "Policy Evaluation Logic"
+                },
+                {
+                    id: "q3", type: "multiple-choice",
+                    question: "Which policy type is attached to the RESOURCE (not the identity) and can grant access across accounts?",
+                    options: [
+                        { text: "Resource-based policy — e.g. an S3 bucket policy or KMS key policy", isCorrect: true },
+                        { text: "Identity-based policy", isCorrect: false },
+                        { text: "SCP", isCorrect: false },
+                        { text: "Permission boundary", isCorrect: false }
+                    ],
+                    explanation: "Resource policies live on the resource and can name principals in other accounts — legit partner access, and a classic external-exposure finding when mis-scoped.",
+                    difficulty: 2, concept: "Cloud IAM Policy Types"
+                },
+                {
+                    id: "q4", type: "multiple-choice",
+                    question: "40 projects each need per-project S3 read access. How does ABAC-via-tags avoid 40 roles/policies?",
+                    options: [
+                        { text: "One policy whose condition matches aws:PrincipalTag/project to aws:ResourceTag/project — access computed from tags", isCorrect: true },
+                        { text: "One role per project, generated monthly", isCorrect: false },
+                        { text: "A wildcard Allow on all buckets", isCorrect: false },
+                        { text: "Tags cannot scope S3 access", isCorrect: false }
+                    ],
+                    explanation: "The Lesson 2 role-explosion fix: attributes compute what roles enumerate. Caveat from the notes — mis-tagged resources mis-grant, so tag hygiene is an authorization invariant.",
+                    difficulty: 2, concept: "ABAC via Tags"
+                },
+                {
+                    id: "q5", type: "multiple-choice",
+                    question: "An IAM Access Analyzer unused-access finding reports an action last used 214 days ago. What is it?",
+                    options: [
+                        { text: "A least-privilege candidate — evidence the grant has decayed; prune or re-justify with owner + expiry", isCorrect: true },
+                        { text: "A security incident requiring rotation", isCorrect: false },
+                        { text: "A bug — Access Analyzer cannot know usage", isCorrect: false },
+                        { text: "Proof the action is critical", isCorrect: false }
+                    ],
+                    explanation: "Unused access is the L5 review loop productized: grants decay toward usage, and findings tell you which ones decayed. Prune or re-justify — never ignore.",
+                    difficulty: 1, concept: "IAM Access Analyzer"
+                },
+                {
+                    id: "q6", type: "multiple-choice",
+                    question: "Post-migration, a deploy role's permissions are 40% unused. Correct response?",
+                    options: [
+                        { text: "Shrink the role to the used set (Access Analyzer can draft from recent activity); re-justify exceptions with owner + expiry", isCorrect: true },
+                        { text: "Keep everything — removal feels risky", isCorrect: false },
+                        { text: "Convert the role to admin for simplicity", isCorrect: false },
+                        { text: "Wait for the next audit cycle", isCorrect: false }
+                    ],
+                    explanation: "Least privilege is a process: unused grants are breach surface with zero business value. The L24/L26 time-boxed-exception pattern applies to anything kept.",
+                    difficulty: 2, concept: "Least-Privilege Loop"
+                },
+                {
+                    id: "q7", type: "multiple-choice",
+                    question: "SCPs vs permission boundaries — what is the actual difference?",
+                    options: [
+                        { text: "SCPs ceiling every identity in the org's OUs; boundaries ceiling one identity (delegation control)", isCorrect: true },
+                        { text: "They are the same feature with different names", isCorrect: false },
+                        { text: "Boundaries apply org-wide; SCPs apply per user", isCorrect: false },
+                        { text: "SCPs allow, boundaries deny", isCorrect: false }
+                    ],
+                    explanation: "Both are ceilings, not grants — the difference is scope: SCPs for the organization, boundaries for an individual identity (classically, to let teams delegate safely).",
+                    difficulty: 3, concept: "Cloud IAM Policy Types"
+                },
+                {
+                    id: "q8", type: "multiple-choice",
+                    question: "Why can't you unit-test AWS policy evaluation as code the way you test Rego/Cedar?",
+                    options: [
+                        { text: "The evaluation logic is provider-internal — simulators are snapshots, not a testable decision API; test YOUR decision layer instead", isCorrect: true },
+                        { text: "You can — AWS provides opa test for IAM policies", isCorrect: false },
+                        { text: "You can't because JSON cannot be tested", isCorrect: false },
+                        { text: "You can't because policies are not versioned", isCorrect: false }
+                    ],
+                    explanation: "This is the PBAC gap in one sentence: no decision API you control, no tests-as-code loop over decisions. Lesson 18 shows the hybrid that keeps cloud IAM's guardrails and adds a testable PDP.",
+                    difficulty: 2, concept: "Policy Evaluation Logic"
+                }
+            ]
+        },
+        animation: {
+            type: "default-deny-sim",
+            title: "Effective Permissions: Deny Wins, Allow Required",
+            description: "The same deny-wins/allow-required logic AWS composes across five policy layers",
+            controls: ["setDenyScenario", "toggleDenyRules"]
+        }
+    };
+
+    // =========================================================================
+    // LESSON 18: Cloud IAM II — GCP, Azure, and the PBAC Gap (M1, Dec 2026 remediation)
+    // =========================================================================
+    COURSE_DATA.levels.advanced.lessons.cloud_iam_gcp_azure = {
+        id: "cloud_iam_gcp_azure",
+        title: "Cloud IAM II: GCP, Azure & the PBAC Gap",
+        subtitle: "Roles + CEL conditions, RBAC scopes, and the hybrid pattern that works",
+        level: "advanced",
+        number: 18,
+        estimatedTime: 60,
+        difficulty: 3,
+        prerequisites: ["cloud_iam_aws"],
+
+        content: `
+            <div class="lesson-section">
+                <h3>☁️ GCP: Roles + CEL Conditions</h3>
+                <p>Google Cloud IAM has three role types: <strong>basic</strong> roles (Admin/Writer/Reader — broad access; Owner/Editor/Viewer survive as <em>legacy basic roles</em>, formerly "primitive", and you <strong>cannot attach conditions</strong> to their bindings), <strong>predefined</strong> roles (per-product, e.g. <code>roles/storage.objectViewer</code>), and <strong>custom</strong> roles. A custom role grants <em>exactly the user-specified permission list you author</em> — there is no inheritance and no delta: the console's "base a custom role on a predefined role" flow is a design aid, but the saved role grants what <code>includedPermissions</code> lists, full stop. (The docs' own caution is worth internalizing: anyone who can edit custom roles can grant themselves unlimited access — keep role editors scarce.) The distinctive feature is <strong>conditions</strong>: a CEL expression attached to a binding decides <em>when</em> the grant applies — time-boxed grants, resource-scoped grants, ABAC at fleet scale. Same CEL family as Kubernetes ValidatingAdmissionPolicy (Lesson 15). And like AWS's explicit deny, GCP has <strong>IAM deny policies</strong>: a deny that overrides any allow.</p>
+                ${createCodeBlock(`# Last verified: 2026-12-20 vs Google Cloud IAM docs (roles-overview, conditions)
+# 1) Custom role = the EXACT permission list it grants (no inheritance, no delta):
+name: projects/my-project/roles/deployerPlus
+includedPermissions:
+  - run.services.create
+  - run.services.update                   # dependencies matter: list what the
+  - resourcemanager.projects.getIamPolicy # job actually needs, not just the headline
+# 2) A binding attaches a ROLE to MEMBERS — optionally with a CEL condition:
+bindings:
+  - role: projects/my-project/roles/deployerPlus
+    members: [group:sre@example.com]
+    condition:
+      title: time-boxed-migration
+      expression: request.time < timestamp('2027-01-01T00:00:00Z')
+#    Documented condition patterns: time-boxing (request.time < timestamp(...)),
+#    resource matching (request.resource.type == '...'). Same CEL as K8s VAP (L15).
+#    Legacy basic-role bindings (Owner/Editor/Viewer) cannot carry conditions.`, 'yaml', 'GCP: roles list what they grant; bindings attach roles to members; conditions gate when')}
+            </div>
+
+            <div class="lesson-section">
+                <h3>🟦 Azure: RBAC, and the Control-Plane Split</h3>
+                <p>Azure authorization splits across control planes, which confuses everyone at first:</p>
+                <ul>
+                    <li><strong>Azure RBAC</strong> = role <em>definitions</em> (what permissions exist) + role <em>assignments</em> (which principal gets which role at which <strong>scope</strong> — subscription, resource group, or resource). Scopes inherit downward: an assignment at the subscription level reaches every resource beneath it.</li>
+                    <li><strong>Conditional Access</strong> is a sign-in control plane (MFA, device, location gates at authentication time) — it is NOT per-API-call authorization. Do not let a slide deck conflate them: CA decides whether the session starts; RBAC decides what the session may do.</li>
+                    <li><strong>ABAC arrived (partially):</strong> role-assignment conditions are GA for Blob Storage (incl. ADLS Gen2), Queue Storage, and ACR repository permissions — conditions can only <em>restrict</em> the base role, never expand it. Key Vault ABAC was still preview through 2026 — check current status before betting a control on it.</li>
+                    <li><strong>Entra ID</strong> is the identity foundation underneath (and the surface where agent identities now land — Lesson 24).</li>
+                </ul>
+            </div>
+
+            <div class="lesson-section">
+                <h3>⚖️ Why Cloud IAM Is Not PBAC (The Synthesis)</h3>
+                <table>
+                    <thead><tr><th></th><th>Cloud IAM (AWS/GCP/Azure)</th><th>PBAC (this course)</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>Decision API</strong></td><td>None you control — simulators are snapshots, not runtime queries</td><td>PDP answers (subject, action, resource, context) at request time</td></tr>
+                        <tr><td><strong>Testability</strong></td><td>Evaluation logic is provider-internal; no tests-as-code loop over decisions</td><td>Versioned policy + opa test / Cedar corpus / decision-diffs</td></tr>
+                        <tr><td><strong>Portability</strong></td><td>Per-cloud JSON dialects; zero cross-cloud reuse</td><td>Rego/Cedar/OpenFGA models port — the exit Lesson 5 prices</td></tr>
+                        <tr><td><strong>Audit</strong></td><td>Call logs (what happened — CloudTrail, Cloud Audit Logs)</td><td>Decision logs + reasons (why allowed — Lesson 4)</td></tr>
+                        <tr><td><strong>Guardrails</strong></td><td>Strong and real: SCPs, boundaries, org policies</td><td>Your bundle pipeline; enforcement topology is your design</td></tr>
+                    </tbody>
+                </table>
+                <p>None of this means "cloud IAM is bad." It means cloud IAM answers a different question than a PDP: it answers <em>what may this cloud identity do to cloud resources</em>, enforced by the provider. It does not answer <em>may this subject do this action on this object given context</em> as a testable, queryable contract your services own.</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🔗 The Hybrid Pattern That Works</h3>
+                <ul>
+                    <li><strong>PDP layer owns business rules:</strong> tenant/team/ownership rules live in Rego/Cedar/OpenFGA — versioned, deny-tested, decision-diffed. They change weekly; they deserve the test harness.</li>
+                    <li><strong>Cloud IAM owns the org floor:</strong> AWS SCPs/boundaries (and RCPs for resource-side ceilings) ceiling destructive actions org-wide — grants your PDP bugs cannot talk their way out of, because the provider enforces them independently of your decision path. Other clouds have counterparts, not synonyms: GCP organization-policy constraints + IAM deny policies; Azure management-group policies + RBAC.</li>
+                    <li><strong>Neither replaces the other:</strong> a PDP bug does not open the SCP floor; an SCP ceiling does not leak tenant data. Defense in depth with each layer owning the invariants it can actually test.</li>
+                    <li><strong>Portability dividend:</strong> business rules in open languages survive a cloud migration; the IAM floor gets re-expressed per provider in each provider's dialect — that re-expression is planned work, not an incident.</li>
+                </ul>
+            </div>
+            ${renderPolicyLab('Compare the decision models — cloud IAM vs PDP vs relationship graphs answer different questions.')}
+        `,
+
+        concepts: ["GCP Roles and CEL Conditions", "Azure RBAC", "Cloud IAM vs PBAC", "Hybrid Enforcement", "Provider Portability"],
+
+        quiz: {
+            id: "cloud_iam_gcp_azure_quiz",
+            title: "GCP/Azure & the PBAC Gap Quiz",
+            passingScore: 60,
+            sampleSize: 5,
+            timeLimit: 420,
+            questions: [
+                {
+                    id: "q1", type: "multiple-choice",
+                    question: "What are GCP IAM conditions?",
+                    options: [
+                        { text: "CEL expressions attached to a binding — the grant applies only when the expression holds (time-boxed, resource-scoped)", isCorrect: true },
+                        { text: "Comments documenting why a role exists", isCorrect: false },
+                        { text: "Azure-only feature with a similar name", isCorrect: false },
+                        { text: "Conditions that convert roles to policies", isCorrect: false }
+                    ],
+                    explanation: "Conditions are ABAC at fleet scale, expressed in the same CEL family as Kubernetes VAP (Lesson 15). Time-boxed grants are the documented pattern — exceptions with expiry, native.",
+                    difficulty: 2, concept: "GCP Roles and CEL Conditions"
+                },
+                {
+                    id: "q2", type: "multiple-choice",
+                    question: "A GCP custom role's includedPermissions list defines what?",
+                    options: [
+                        { text: "Every permission the role grants — no inheritance or delta: the saved role grants exactly what it lists", isCorrect: true },
+                        { text: "Only the delta over a base role — the base role's permissions are inherited", isCorrect: false },
+                        { text: "The principals the role may be assigned to", isCorrect: false },
+                        { text: "The CEL conditions under which the role applies", isCorrect: false }
+                    ],
+                    explanation: "Docs-verified: 'when you grant a role to a principal, the principal gets all of the permissions in the role.' The console's base-role flow is a design aid only — there is no delta semantics. (Believing custom roles are deltas is a real misconception — this question now traps it.)",
+                    difficulty: 1, concept: "GCP Roles and CEL Conditions"
+                },
+                {
+                    id: "q3", type: "multiple-choice",
+                    question: "An Azure RBAC assignment consists of what three parts?",
+                    options: [
+                        { text: "A role definition (permissions) + a principal + a scope (subscription/resource group/resource, inheriting downward)", isCorrect: true },
+                        { text: "A username, a password, and an MFA token", isCorrect: false },
+                        { text: "An SCP, a boundary, and a tag condition", isCorrect: false },
+                        { text: "A role definition and a CEL expression only", isCorrect: false }
+                    ],
+                    explanation: "Definition + principal + scope. Scope inheritance is the footgun and the feature: a broad assignment silently reaches every resource beneath it.",
+                    difficulty: 2, concept: "Azure RBAC"
+                },
+                {
+                    id: "q4", type: "multiple-choice",
+                    question: "Core reason cloud IAM is not PBAC as this course defines it?",
+                    options: [
+                        { text: "No decision API you control and provider-internal evaluation — decisions are not a versioned, testable contract your services own", isCorrect: true },
+                        { text: "Cloud IAM cannot express any conditions", isCorrect: false },
+                        { text: "Cloud IAM policies are not stored as files", isCorrect: false },
+                        { text: "There is no such thing — they are identical", isCorrect: false }
+                    ],
+                    explanation: "Simulators are snapshots, evaluation is provider-internal, dialects do not port. The gap is the decision contract — not the existence of policies.",
+                    difficulty: 3, concept: "Cloud IAM vs PBAC"
+                },
+                {
+                    id: "q5", type: "multiple-choice",
+                    question: "Team rules in Cedar/OPA; destructive-action ceiling in SCPs. Who owns which invariant?",
+                    options: [
+                        { text: "Testable business rules in the PDP layer (versioned, deny-tested); the org-wide floor in SCPs (provider-enforced, PDP-bug-proof) — defense in depth", isCorrect: true },
+                        { text: "SCPs should hold business rules too — one place is better", isCorrect: false },
+                        { text: "The PDP replaces SCPs entirely", isCorrect: false },
+                        { text: "SCPs replace the PDP for everything", isCorrect: false }
+                    ],
+                    explanation: "Each layer owns what it can actually test: business rules churn weekly and deserve the harness; the floor must survive your bugs. Neither layer's job is the other's.",
+                    difficulty: 3, concept: "Hybrid Enforcement"
+                },
+                {
+                    id: "q6", type: "multiple-choice",
+                    question: "Your authorization logic lives in AWS IAM JSON. You migrate to GCP. What happens to it?",
+                    options: [
+                        { text: "Nothing ports by default — dialects and role models differ; open policy languages (Rego/Cedar) are the portable layer (Lesson 5's exit rule)", isCorrect: true },
+                        { text: "It ports automatically — cloud IAM is standardized", isCorrect: false },
+                        { text: "It ports after a conversion tool run", isCorrect: false },
+                        { text: "GCP does not support policies", isCorrect: false }
+                    ],
+                    explanation: "\"Managed buys speed, self-hosted buys control, open languages buy exits\" — this is the exit rule from Lesson 5, now with a migration horror story attached.",
+                    difficulty: 2, concept: "Provider Portability"
+                },
+                {
+                    id: "q7", type: "multiple-choice",
+                    question: "CloudTrail records API calls. What does a PDP decision log add that call logs lack?",
+                    options: [
+                        { text: "The WHY — which policy/condition determined the verdict, at decision time (Lesson 4's reasons, not just booleans)", isCorrect: true },
+                        { text: "Nothing — call logs are strictly better", isCorrect: false },
+                        { text: "The response payloads", isCorrect: false },
+                        { text: "Faster queries", isCorrect: false }
+                    ],
+                    explanation: "Call logs show what happened; decision logs show why it was allowed. Auditors and 3am-on-call both need the reason, not just the verdict.",
+                    difficulty: 2, concept: "Cloud IAM vs PBAC"
+                },
+                {
+                    id: "q8", type: "multiple-choice",
+                    question: "A new tenant-isolation rule must hold across all clouds. Where does it live first?",
+                    options: [
+                        { text: "In the testable policy layer (OPA/Cedar) with deny-tests — cloud IAM enforces floors, but tenant rules are business logic", isCorrect: true },
+                        { text: "In each cloud's IAM JSON, written by hand per provider", isCorrect: false },
+                        { text: "In application if-statements, one per service", isCorrect: false },
+                        { text: "Nowhere — tenant rules cannot be centralized", isCorrect: false }
+                    ],
+                    explanation: "Business rules belong where they are tested once and enforced everywhere: the PDP layer. Per-cloud IAM re-expression is floor work, planned — not where invariants live.",
+                    difficulty: 1, concept: "Hybrid Enforcement"
+                }
+            ]
+        },
+        animation: {
+            type: "rbac-abac-compare",
+            title: "Primitive vs Custom Roles + CEL",
+            description: "Compare how each model decides — and where cloud IAM stops short of a PDP",
+            controls: ["setCompareMode"]
+        }
+    };
+
+    // =========================================================================
+    // LESSON 19: Immuta Data Policies
     // =========================================================================
     COURSE_DATA.levels.advanced.lessons.immuta_policies = {
         id: "immuta_policies",
         title: "Immuta Data Policies",
         subtitle: "Subscription, masking, and row rules by tag",
         level: "advanced",
-        number: 17,
+        number: 19,
         estimatedTime: 75,
         difficulty: 3,
         prerequisites: ["conftest_ci"],
@@ -2343,14 +2869,14 @@ actions:
     };
 
     // =========================================================================
-    // LESSON 18: PlainID Enterprise Policies
+    // LESSON 20: PlainID Enterprise Policies
     // =========================================================================
     COURSE_DATA.levels.advanced.lessons.plainid_policies = {
         id: "plainid_policies",
         title: "PlainID Enterprise Policies",
         subtitle: "WHO/WHAT/WHEN, structured Rego, PDP APIs",
         level: "advanced",
-        number: 18,
+        number: 20,
         estimatedTime: 75,
         difficulty: 4,
         prerequisites: ["conftest_ci"],
@@ -2419,12 +2945,12 @@ condition_request(requestParams, identity) if {
                 <h3>🔒 Lock-in / Bill / Exit (Read Before You Commit)</h3>
                 <ul>
                     <li><strong>Lock-in (documented):</strong> Scopes, entityTypeIds, asset templates, and wizard-authored policies live in the PlainID control plane; enforcement couples to PDP tenancy/region. Rego-export exists for structured policies, but wizard-only artifacts do not round-trip as code.</li>
-                    <li><strong>Bill (estimate — confirm current pricing):</strong> per-decision PDP volume plus caching strategy; PDP-per-tool-call agent patterns (Lesson 22) multiply call counts — budget latency AND invoice together, with fail-closed availability design.</li>
+                    <li><strong>Bill (estimate — confirm current pricing):</strong> per-decision PDP volume plus caching strategy; PDP-per-tool-call agent patterns (Lesson 24) multiply call counts — budget latency AND invoice together, with fail-closed availability design.</li>
                     <li><strong>Exit (documented pattern):</strong> exported structured Rego + attribute feeds port to embedded OPA/Cedar with a rewrite of matchers/mappers; SaaS-native policies rewrite to vendor RLS/masking. Keep identity-attribute pipelines vendor-neutral from day one.</li>
                 </ul>
             </div>
             ${renderPolicyLab('Step the Sara support-analyst request through WHO → WHAT → WHEN.')}
-            <div class="lesson-section"><p><strong>Sequencing note:</strong> Immuta → PlainID ordering here is convenience, not dependency — this lesson stands alone without Lesson 17.</p></div>
+            <div class="lesson-section"><p><strong>Sequencing note:</strong> Immuta → PlainID ordering here is convenience, not dependency — this lesson stands alone without Lesson 19.</p></div>
         `,
 
         concepts: ["WHO WHAT WHEN", "MFA Conditions", "Policy Resolution", "Multi-Identity AND Semantics", "Generated-Policy Verification"],
@@ -2493,7 +3019,7 @@ condition_request(requestParams, identity) if {
                         { text: "Only a spell-check", isCorrect: false },
                         { text: "Delete all existing policies first", isCorrect: false }
                     ],
-                    explanation: "Authoring convenience changes who writes, not what ships. Generated policy is untrusted input until verified (Lesson 20).",
+                    explanation: "Authoring convenience changes who writes, not what ships. Generated policy is untrusted input until verified (Lesson 22).",
                     difficulty: 1, concept: "Generated-Policy Verification"
                             },
                             {
@@ -2543,14 +3069,14 @@ condition_request(requestParams, identity) if {
     };
 
     // =========================================================================
-    // LESSON 19: Enforcement Architecture
+    // LESSON 21: Enforcement Architecture
     // =========================================================================
     COURSE_DATA.levels.expert.lessons.architecture_patterns = {
         id: "architecture_patterns",
         title: "Enforcement Architecture",
         subtitle: "Sidecar, gateway, middleware — latency and failure budgets",
         level: "expert",
-        number: 19,
+        number: 21,
         estimatedTime: 70,
         difficulty: 4,
         prerequisites: ["plainid_policies"],
@@ -2698,15 +3224,15 @@ condition_request(requestParams, identity) if {
     };
 
     // =========================================================================
-    // LESSON 20: Testing and Verification
+    // LESSON 22: Testing and Verification
     // =========================================================================
     COURSE_DATA.levels.expert.lessons.testing_verification = {
         id: "testing_verification",
         title: "Testing and Verification",
         subtitle: "opa test, schema validation, CI gates, reviews",
         level: "expert",
-        number: 20,
-        estimatedTime: 70,
+        number: 22,
+        estimatedTime: 75,
         difficulty: 4,
         prerequisites: ["architecture_patterns"],
 
@@ -2728,7 +3254,7 @@ opa test ./policies/ -v --coverage   # CI fails on red OR uncovered rules
 cedar validate --schema schema.cedar --policies policies.cedar
 
 # OpenFGA: replay check fixtures against staging (never only playground)
-fga check --store-id $STAGE user:eve viewer document:Q3  # expect false`, 'bash', 'Verification commands per engine (CI-gated)')}
+fga query check --store-id $STAGE user:eve viewer document:Q3  # expect false`, 'bash', 'Verification commands per engine (CI-gated)')}
                 ${createCodeBlock(`# policies/request_test.rego — table-style Rego tests (opa test picks up *_test.rego)
 package policies
 
@@ -2749,11 +3275,13 @@ test_admin_full_access if {
             <div class="lesson-section">
                 <h3>🚦 CI Gates and Change Review</h3>
                 <ul>
-                    <li><strong>Gate:</strong> fmt + tests + coverage + schema-validate on every PR touching policy, tuples, or schemas. Red = no merge.</li>
+                    <li><strong>Gate:</strong> regal lint + fmt + tests + coverage + schema-validate on every PR touching policy, tuples, or schemas. Red = no merge.</li>
                     <li><strong>Two-person rule:</strong> policy changes need a second approver who replays the decision diff (which requests flip verdict?).</li>
                     <li><strong>Decision-diff previews:</strong> run the new bundle against sampled production inputs; list every flipped verdict for the reviewer.</li>
+                    <li><strong>Engine-upgrade decision-diff:</strong> bumping an engine version is a change too — replay the same decision corpus on old and new versions before the bump ships (Lesson 14: engines ship bugs; cache-key collisions have flipped real verdicts).</li>
                     <li><strong>AI-generated policy:</strong> untrusted input — same gates, plus a human owns the merge.</li>
                 </ul>
+                <p><strong>Static analysis before tests (Regal):</strong> <code>opa test</code> proves behavior on the inputs you tried; <a href="https://www.openpolicyagent.org/projects/regal">Regal</a> — the OPA project's Rego linter, debugger, and language server (60+ rules, integrated into the Rego playground) — inspects the source itself for bugs, performance traps, and style drift before any test runs. OPA's 1.0 guidance recommends <code>regal lint</code> alongside <code>opa test</code>; wire it into the same PR gate and give authors the Regal language server so findings surface while typing. (Conftest — Lesson 16 — remains the manifest-testing convenience layer for CI; it is not a replacement for either.)</p>
             </div>
 
             <div class="lesson-section">
@@ -2764,7 +3292,7 @@ test_admin_full_access if {
             ${renderPolicyLab('Toggle default-deny off and watch the property tests go red.')}
         `,
 
-        concepts: ["Regression Tests", "Cedar Schema Validation", "Decision-Diff Review", "Deny Coverage", "Pinned Engine Versions"],
+        concepts: ["Regression Tests", "Cedar Schema Validation", "Decision-Diff Review", "Deny Coverage", "Pinned Engine Versions", "Regal Static Analysis"],
 
         quiz: {
             id: "testing_quiz",
@@ -2868,6 +3396,18 @@ test_admin_full_access if {
                                 ],
                                 explanation: "Version drift between regions is a split-brain fleet. Pin, assert, and test the matrix you ship.",
                                 difficulty: 3, concept: "Pinned Engine Versions"
+                            },
+                            {
+                                id: "q9", type: "multiple-choice",
+                                question: "opa test is green on every policy file. What does adding regal lint to the same CI gate still catch?",
+                                options: [
+                                    { text: "Source-level bugs and performance traps tests never exercise — dead rules, shadowing, unsafe patterns, style drift — before tests run", isCorrect: true },
+                                    { text: "Nothing — if tests pass, linting is cosmetic", isCorrect: false },
+                                    { text: "Only formatting, which the formatter already covers", isCorrect: false },
+                                    { text: "Runtime verdicts on inputs missing from the test fixtures", isCorrect: false }
+                                ],
+                                explanation: "Tests prove behavior on the inputs you tried; Regal (the OPA project's linter/language server, 60+ rules) inspects the source itself. OPA's 1.0 guidance recommends regal lint alongside opa test in the same gate.",
+                                difficulty: 2, concept: "Regal Static Analysis"
                             }
                         ]
                     },
@@ -2880,14 +3420,14 @@ test_admin_full_access if {
     };
 
     // =========================================================================
-    // LESSON 21: Migration from RBAC
+    // LESSON 23: Migration from RBAC
     // =========================================================================
     COURSE_DATA.levels.expert.lessons.migration_rbac_pbac = {
         id: "migration_rbac_pbac",
         title: "Migrating RBAC to PBAC",
         subtitle: "Strangler pattern for brownfield estates",
         level: "expert",
-        number: 21,
+        number: 23,
         estimatedTime: 60,
         difficulty: 4,
         prerequisites: ["testing_verification"],
@@ -3040,15 +3580,15 @@ test_admin_full_access if {
     };
 
     // =========================================================================
-    // LESSON 22: AI-Agent Authorization (PlainID LangChain pattern)
+    // LESSON 24: AI-Agent Authorization (PlainID LangChain pattern)
     // =========================================================================
     COURSE_DATA.levels.research.lessons.ai_agents_authz = {
         id: "ai_agents_authz",
         title: "Authorizing AI Agents",
         subtitle: "Guardrails at prompt, retrieval, and response",
         level: "research",
-        number: 22,
-        estimatedTime: 75,
+        number: 24,
+        estimatedTime: 90,
         difficulty: 4,
         prerequisites: ["migration_rbac_pbac"],
 
@@ -3093,10 +3633,35 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                     <li><strong>TOCTOU sessions:</strong> policy or attributes changing mid-session must re-gate open tool loops — a verdict at turn 1 is not a verdict at turn 20.</li>
                 </ul>
             </div>
+
+            <div class="lesson-section">
+                <h3>🔐 The Standard Caught Up: MCP Authorization (2026-07-28 Revision)</h3>
+                <p>Sara's three gates are one vendor's implementation. The protocol layer standardized around the same idea — and the standard tells you what your PDP integration must enforce. The MCP spec (2026-07-28 revision) makes the MCP server an <strong>OAuth 2.1 resource server</strong> and requires:</p>
+                <ul>
+                    <li><strong>OAuth 2.1 with PKCE:</strong> authorization servers MUST implement it (legacy implicit/password grants are gone by definition). STDIO-transport servers do not use this flow at all — credentials come from the environment, which is why local tooling is a different threat model.</li>
+                    <li><strong>Audience binding is the whole game:</strong> clients MUST send the RFC 8707 <code>resource</code> parameter (the MCP server's canonical URI) on <em>both</em> authorization and token requests — regardless of whether the authorization server "supports" it. Servers MUST validate that the access token "was issued specifically for them as the intended audience"; invalid or expired → 401. A valid token for server A presented to server B must fail — <em>a valid token is not authorization.</em></li>
+                    <li><strong>No token passthrough:</strong> servers "MUST NOT accept or transit any other tokens" — an agent cannot forward a user's token downstream as a shortcut around its own decision.</li>
+                    <li><strong>Auditable discovery:</strong> servers MUST serve RFC 9728 Protected Resource Metadata (clients discover the authorization server through it); clients MUST validate the RFC 9207 <code>iss</code> on authorization responses (SHOULD for servers today, expected MUST in a future revision); dynamic client registration is deprecated in favor of Client ID Metadata Documents.</li>
+                    <li><strong>Step-up scope challenges:</strong> insufficient scope → 403 with <code>error="insufficient_scope"</code> plus the scopes the operation needs; clients re-authorize with the union of granted and required scopes. Least privilege at the scope layer, exactly like the PDP layer.</li>
+                </ul>
+                <p>This is the PBAC lesson one layer down: the token proves identity; the <em>resource</em> decides; audience binding is what stops a valid token for one tool from opening another. OPA now documents the same pattern for tool calls generically — the harness is the PEP, OPA is the PDP, <code>deny contains</code> rules gate <code>input.tool_calls</code> (tool allowlist + parameter constraints like HTTPS-only URLs and timeout caps), deny reasons may be fed back to the model or hidden for security, bundles update policy mid-session without restarts, and decision logs audit every attempted tool call (openpolicyagent.org/docs/agent-tool-calling).</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🗺️ The Vocabulary Changed: OWASP Agentic Taxonomy + Agent Identity</h3>
+                <p>The risks Sara's gates manage now have standard names. The <strong>OWASP Top 10 for Agentic Applications</strong> (Dec 2025, ASI01–ASI10) maps onto this lesson almost one-to-one:</p>
+                <ul>
+                    <li><strong>Gate 1 (prompt categorization)</strong> ↔ ASI01 Agent Goal Hijack, ASI06 Memory &amp; Context Poisoning.</li>
+                    <li><strong>Gate 2 (policy-aware retrieval)</strong> ↔ ASI06, ASI03 Identity and Privilege Abuse.</li>
+                    <li><strong>Tool calls as actions + multi-identity AND</strong> ↔ ASI02 Tool Misuse &amp; Exploitation — its canonical example is chaining a harmless tool with a sensitive API, i.e. the composed-action leak above — and ASI03's inherited/cached/over-scoped credentials, i.e. the confused deputy.</li>
+                    <li><strong>TOCTOU sessions</strong> ↔ ASI08 Cascading Failures; <strong>anonymization ≠ de-identification</strong> ↔ the OWASP data-exposure risk family; and excessive agency itself is now <strong>LLM03:2026</strong> in the OWASP LLM Top 10 (Aug 2026) — up from #6, which OWASP calls the most consequential move on the list.</li>
+                </ul>
+                <p>Agent identity also became a product category: <strong>AWS Bedrock AgentCore Identity</strong> (GA Oct 2025 — agent workload identity, token vault, outbound OAuth, documented Entra ID federation), <strong>Microsoft Entra Agent ID</strong> (agents as first-class identity objects), and <strong>Auth0 FGA / WorkOS FGA</strong> (managed relationship-based authZ marketed explicitly at apps, RAG systems, MCP servers, and agents). Same architecture as the PlainID pattern — identity + PDP + audit — sold as a service. For AI management systems as a whole, <strong>ISO/IEC 42001</strong> is the companion standard (Lesson 5).</p>
+            </div>
             ${renderPolicyLab('Walk Sara’s request through the three gates; change topic, region, PII.')}
         `,
 
-        concepts: ["Prompt Categorization Gate", "Gate Ordering", "Response Anonymization", "Agent Identity", "Tool Calls as Actions"],
+        concepts: ["Prompt Categorization Gate", "Gate Ordering", "Response Anonymization", "Agent Identity", "Tool Calls as Actions", "MCP Audience Binding", "OWASP Agentic Taxonomy"],
 
         quiz: {
             id: "agents_quiz",
@@ -3200,6 +3765,30 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                                 ],
                                 explanation: "Keyword gates fall to quoting. Categorization must separate instruction from payload, or attackers will supply the keywords.",
                                 difficulty: 2, concept: "Prompt Categorization Gate"
+                            },
+                            {
+                                id: "q9", type: "multiple-choice",
+                                question: "An agent holds a valid, unexpired access token issued for MCP server A and presents it to MCP server B. Per the 2026-07-28 MCP authorization spec, what must server B do?",
+                                options: [
+                                    { text: "Reject with 401 — tokens MUST be issued specifically for that server (RFC 8707 audience binding), and forwarding tokens downstream is forbidden", isCorrect: true },
+                                    { text: "Accept — a valid signature from a trusted authorization server is enough", isCorrect: false },
+                                    { text: "Accept but log a warning for the security team", isCorrect: false },
+                                    { text: "Accept and re-issue its own token to the agent", isCorrect: false }
+                                ],
+                                explanation: "Audience binding is the spec's load-bearing control: clients MUST send the resource parameter on both authorization and token requests, and servers MUST validate the token was issued specifically for them. 'Valid token' ≠ 'authorized here' — the PBAC lesson one layer down.",
+                                difficulty: 2, concept: "MCP Audience Binding"
+                            },
+                            {
+                                id: "q10", type: "multiple-choice",
+                                question: "An agent chains two individually permitted tools — search (allowed) and email (allowed) — and exfiltrates restricted data. Which OWASP Agentic Top 10 risk is this, and what does the course's composed-action limit say?",
+                                options: [
+                                    { text: "ASI02 Tool Misuse & Exploitation — allowed steps composing into a violation; AND-semantics across identities does not stop it, so model dangerous compositions explicitly", isCorrect: true },
+                                    { text: "ASI01 Agent Goal Hijack — an attacker changed the agent's goal", isCorrect: false },
+                                    { text: "Not a risk — each step was individually permitted, so the chain is compliant", isCorrect: false },
+                                    { text: "ASI10 Rogue Agents — the agent misaligned on its own", isCorrect: false }
+                                ],
+                                explanation: "ASI02's canonical example is chaining a harmless tool with a sensitive API. Per-step permission checks miss composition; the Enforcement Limits section requires modeling dangerous compositions explicitly (LLM03:2026 Excessive Agency is the umbrella risk).",
+                                difficulty: 2, concept: "OWASP Agentic Taxonomy"
                             }
                         ]
                     },
@@ -3212,14 +3801,14 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
     };
 
     // =========================================================================
-    // LESSON 23: Capstone — API Authorization Build
+    // LESSON 25: Capstone — API Authorization Build
     // =========================================================================
     COURSE_DATA.levels.research.lessons.capstone_api = {
         id: "capstone_api",
         title: "Capstone: Secure an API Estate",
         subtitle: "OPA + Cedar + OpenFGA, tested and measured",
         level: "research",
-        number: 23,
+        number: 25,
         estimatedTime: 480,
         difficulty: 5,
         prerequisites: ["testing_verification", "openfga_production", "cedar_production"],
@@ -3237,7 +3826,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                     <li>Rego bundle: default-deny, team/tenant rules, public carve-out; <code>opa test</code> green incl. cross-tenant deny + stranger deny + property tests.</li>
                     <li>Cedar: schema + permit/forbid set validating clean; owner/MFA/private semantics demonstrated.</li>
                     <li>OpenFGA: model with concentric viewer←editor + team indirection; tuple lifecycle (share/revoke) scripted; list-objects powering one listing endpoint.</li>
-                    <li>Enforcement: one pattern from Lesson 19 running (sidecar/gateway/middleware) with fail-closed timeout config shown.</li>
+                    <li>Enforcement: one pattern from Lesson 21 running (sidecar/gateway/middleware) with fail-closed timeout config shown.</li>
                     <li>Evidence: decision-diff of one intentional rule change + p50/p99 PDP latency numbers + rollback + comms runbook.</li>
                     <li>Inference-risk note: one paragraph on what your controls do NOT stop (e.g. authorized-but-sensitive aggregation, allowed-tool composition) and what compensates.</li>
                 </ul>
@@ -3316,7 +3905,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                         { text: "Remove the tenant check", isCorrect: false },
                         { text: "Cache one ALLOW for everyone", isCorrect: false }
                     ],
-                    explanation: "Latency fixes preserve the invariant: locality/caching keyed on the full decision inputs (Lessons 11, 19).",
+                    explanation: "Latency fixes preserve the invariant: locality/caching keyed on the full decision inputs (Lessons 11, 21).",
                     difficulty: 2, concept: "Latency Measurement"
                 },
                 {
@@ -3328,7 +3917,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                         { text: "The animation colors", isCorrect: false },
                         { text: "Longer timeouts", isCorrect: false }
                     ],
-                    explanation: "The Lesson 20 gates exist for exactly this: stranger-deny tests plus flip-previews on every policy PR.",
+                    explanation: "The Lesson 22 gates exist for exactly this: stranger-deny tests plus flip-previews on every policy PR.",
                     difficulty: 1, concept: "Decision Diffs"
                             },
                             {
@@ -3378,14 +3967,14 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
     };
 
     // =========================================================================
-    // LESSON 24: Capstone — Data-Layer Policy Build
+    // LESSON 26: Capstone — Data-Layer Policy Build
     // =========================================================================
     COURSE_DATA.levels.research.lessons.capstone_data = {
         id: "capstone_data",
         title: "Capstone: Govern the Data Plane",
         subtitle: "Tag-driven masking + row filters, Immuta-style",
         level: "research",
-        number: 24,
+        number: 26,
         estimatedTime: 480,
         difficulty: 5,
         prerequisites: ["immuta_policies", "testing_verification"],
@@ -3446,7 +4035,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                         { text: "Neither — they cancel out", isCorrect: false },
                         { text: "A random one", isCorrect: false }
                     ],
-                    explanation: "Docs-verified specificity rule — your capstone must demonstrate global-mask resolution by tag depth, not just claim it (Lesson 17).",
+                    explanation: "Docs-verified specificity rule — your capstone must demonstrate global-mask resolution by tag depth, not just claim it (Lesson 19).",
                     difficulty: 2, concept: "Global Masking"
                 },
                 {
@@ -3557,10 +4146,10 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
     console.log('📚 Course Structure:');
     console.log('   Level 1 (Foundations): AuthZ intro + models + anatomy + default-deny + business case (5 lessons)');
     console.log('   Level 2 (Languages): Rego foundations + Rego API + Cedar + OpenFGA + XACML/ALFA (5 lessons)');
-    console.log('   Level 3 (Platforms): OPA prod + data filtering + Cedar/AVP + OpenFGA prod + Gatekeeper + Conftest + Immuta + PlainID (8 lessons)');
+    console.log('   Level 3 (Platforms): OPA prod + data filtering + Cedar/AVP + OpenFGA prod + K8s authZ (RBAC/PSA/admission) + Conftest + cloud IAM (AWS/GCP/Azure) + Immuta + PlainID (10 lessons)');
     console.log('   Level 4 (Architecture): Patterns + testing + migration (3 lessons)');
     console.log('   Level 5 (Frontier): AI agents + 2 capstones (3 lessons)');
-    console.log('   Total: 24 lessons');
+    console.log('   Total: 26 lessons');
     console.log('');
     console.log('🚀 Features:');
     console.log('   ✓ Critically reviewed examples (OPA/Cedar/OpenFGA/Immuta/PlainID docs + GitHub repos)');

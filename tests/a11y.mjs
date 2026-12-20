@@ -121,6 +121,24 @@ await page.evaluate(() => {
 await page.waitForTimeout(200);
 await audit('quiz results + capstone table');
 
+// 3c-bis. Missed-questions review state (Task 10 spaced repetition):
+// seed a cross-lesson miss record (one legacy no-`p` entry, one timeout pick)
+// and audit the rendered review queue.
+await page.evaluate(() => {
+    try {
+        if (window.quiz) {
+            window.quiz.attempts.push(
+                { lesson: 'access_control_intro', quiz: 'access_intro_quiz', ts: '2026-12-01T00:00:00Z', score: 60, dur: 100, n: 5, q: [{ q: 4, c: 0 }] },
+                { lesson: 'rego_foundations', quiz: 'rego_found_quiz', ts: '2026-12-02T00:00:00Z', score: 40, dur: 80, n: 5, q: [{ q: 2, c: 0, p: null }] }
+            );
+            if (typeof window.quiz.showMissedReview === 'function') window.quiz.showMissedReview();
+        }
+        document.getElementById('placementOverlay')?.remove();
+    } catch (e) { /* audit the state as-is */ }
+});
+await page.waitForTimeout(200);
+await audit('missed-questions review');
+
 // 3d. Policy Lab live region (axe cannot see canvas pixels — assert the DOM
 // contract directly: verdicts must mirror into an aria-live status region).
 const liveOk = await page.evaluate(() => {
