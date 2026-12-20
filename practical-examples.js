@@ -57,25 +57,27 @@ if (typeof COURSE_DATA === 'undefined') {
     }
 
     // =========================================================================
-    // PLATFORM SETUP GUIDES (version-pinned, last verified 2026-09)
+    // PLATFORM SETUP GUIDES — versions sourced from versions.js (single source
+    // of truth; Task 3 of docs/plans/2026-12-20-pbac-review-remediation.md).
+    // Full verification record: docs/VERIFY-2026-12.md (2026-12-20).
     // =========================================================================
     const POLICY_GUIDES = {
         opa: {
             name: 'Open Policy Agent',
-            description: 'General-purpose policy engine (APIs, K8s, CI)',
-            installation: 'curl -L -o opa https://openpolicyagent.org/downloads/v1.8.0/opa_darwin_arm64 && chmod +x opa',
-            helloWorld: 'opa version  # expect 1.x; opa run --server ./policies'
+            description: 'General-purpose policy engine (APIs, K8s, CI, data filtering, agent tool-calling)',
+            installation: `curl -L -o opa https://openpolicyagent.org/downloads/v${PBAC_VERSIONS.opa}/opa_darwin_arm64 && chmod +x opa`,
+            helloWorld: `opa version  # expect ${PBAC_VERSIONS.opa}; opa run --server ./policies`
         },
         cedar: {
             name: 'Cedar / Amazon Verified Permissions',
             description: 'App-focused language + managed PDP',
-            installation: 'cargo install cedar-policy-cli --version 4.11.2  # or: npm install -g @cedar-policy/cli@4.11.2 (verified 2026-09)',
+            installation: `cargo install cedar-policy-cli --version ${PBAC_VERSIONS.cedarCli}  # NOTE: there is NO npm package for the Cedar CLI (verified 2026-12) — cargo is the way`,
             helloWorld: 'cedar authorize --policies policies.cedar --entities entities.json --request request.json'
         },
         openfga: {
             name: 'OpenFGA',
             description: 'Zanzibar-style relationship engine',
-            installation: 'docker run -p 8080:8080 openfga/openfga:v1.9.0 run',
+            installation: `docker run -p 8080:8080 openfga/openfga:v${PBAC_VERSIONS.openfga} run  # keep >= v1.23.0: the Nov 2026 advisory batch is patched there (docs/VERIFY-2026-12.md §5)`,
             helloWorld: 'fga model write --store-id $STORE --file model.fga && fga tuple write ...'
         }
     };
