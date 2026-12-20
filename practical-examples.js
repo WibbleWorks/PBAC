@@ -3086,7 +3086,7 @@ test_admin_full_access if {
         subtitle: "Guardrails at prompt, retrieval, and response",
         level: "research",
         number: 22,
-        estimatedTime: 75,
+        estimatedTime: 90,
         difficulty: 4,
         prerequisites: ["migration_rbac_pbac"],
 
@@ -3131,10 +3131,35 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                     <li><strong>TOCTOU sessions:</strong> policy or attributes changing mid-session must re-gate open tool loops — a verdict at turn 1 is not a verdict at turn 20.</li>
                 </ul>
             </div>
+
+            <div class="lesson-section">
+                <h3>🔐 The Standard Caught Up: MCP Authorization (2026-07-28 Revision)</h3>
+                <p>Sara's three gates are one vendor's implementation. The protocol layer standardized around the same idea — and the standard tells you what your PDP integration must enforce. The MCP spec (2026-07-28 revision) makes the MCP server an <strong>OAuth 2.1 resource server</strong> and requires:</p>
+                <ul>
+                    <li><strong>OAuth 2.1 with PKCE:</strong> authorization servers MUST implement it (legacy implicit/password grants are gone by definition). STDIO-transport servers do not use this flow at all — credentials come from the environment, which is why local tooling is a different threat model.</li>
+                    <li><strong>Audience binding is the whole game:</strong> clients MUST send the RFC 8707 <code>resource</code> parameter (the MCP server's canonical URI) on <em>both</em> authorization and token requests — regardless of whether the authorization server "supports" it. Servers MUST validate that the access token "was issued specifically for them as the intended audience"; invalid or expired → 401. A valid token for server A presented to server B must fail — <em>a valid token is not authorization.</em></li>
+                    <li><strong>No token passthrough:</strong> servers "MUST NOT accept or transit any other tokens" — an agent cannot forward a user's token downstream as a shortcut around its own decision.</li>
+                    <li><strong>Auditable discovery:</strong> servers MUST serve RFC 9728 Protected Resource Metadata (clients discover the authorization server through it); clients MUST validate the RFC 9207 <code>iss</code> on authorization responses (SHOULD for servers today, expected MUST in a future revision); dynamic client registration is deprecated in favor of Client ID Metadata Documents.</li>
+                    <li><strong>Step-up scope challenges:</strong> insufficient scope → 403 with <code>error="insufficient_scope"</code> plus the scopes the operation needs; clients re-authorize with the union of granted and required scopes. Least privilege at the scope layer, exactly like the PDP layer.</li>
+                </ul>
+                <p>This is the PBAC lesson one layer down: the token proves identity; the <em>resource</em> decides; audience binding is what stops a valid token for one tool from opening another. OPA now documents the same pattern for tool calls generically — the harness is the PEP, OPA is the PDP, <code>deny contains</code> rules gate <code>input.tool_calls</code> (tool allowlist + parameter constraints like HTTPS-only URLs and timeout caps), deny reasons may be fed back to the model or hidden for security, bundles update policy mid-session without restarts, and decision logs audit every attempted tool call (openpolicyagent.org/docs/agent-tool-calling).</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🗺️ The Vocabulary Changed: OWASP Agentic Taxonomy + Agent Identity</h3>
+                <p>The risks Sara's gates manage now have standard names. The <strong>OWASP Top 10 for Agentic Applications</strong> (Dec 2025, ASI01–ASI10) maps onto this lesson almost one-to-one:</p>
+                <ul>
+                    <li><strong>Gate 1 (prompt categorization)</strong> ↔ ASI01 Agent Goal Hijack, ASI06 Memory &amp; Context Poisoning.</li>
+                    <li><strong>Gate 2 (policy-aware retrieval)</strong> ↔ ASI06, ASI03 Identity and Privilege Abuse.</li>
+                    <li><strong>Tool calls as actions + multi-identity AND</strong> ↔ ASI02 Tool Misuse &amp; Exploitation — its canonical example is chaining a harmless tool with a sensitive API, i.e. the composed-action leak above — and ASI03's inherited/cached/over-scoped credentials, i.e. the confused deputy.</li>
+                    <li><strong>TOCTOU sessions</strong> ↔ ASI08 Cascading Failures; <strong>anonymization ≠ de-identification</strong> ↔ the OWASP data-exposure risk family; and excessive agency itself is now <strong>LLM03:2026</strong> in the OWASP LLM Top 10 (Aug 2026) — up from #6, which OWASP calls the most consequential move on the list.</li>
+                </ul>
+                <p>Agent identity also became a product category: <strong>AWS Bedrock AgentCore Identity</strong> (GA Oct 2025 — agent workload identity, token vault, outbound OAuth, documented Entra ID federation), <strong>Microsoft Entra Agent ID</strong> (agents as first-class identity objects), and <strong>Auth0 FGA / WorkOS FGA</strong> (managed relationship-based authZ marketed explicitly at apps, RAG systems, MCP servers, and agents). Same architecture as the PlainID pattern — identity + PDP + audit — sold as a service. For AI management systems as a whole, <strong>ISO/IEC 42001</strong> is the companion standard (Lesson 5).</p>
+            </div>
             ${renderPolicyLab('Walk Sara’s request through the three gates; change topic, region, PII.')}
         `,
 
-        concepts: ["Prompt Categorization Gate", "Gate Ordering", "Response Anonymization", "Agent Identity", "Tool Calls as Actions"],
+        concepts: ["Prompt Categorization Gate", "Gate Ordering", "Response Anonymization", "Agent Identity", "Tool Calls as Actions", "MCP Audience Binding", "OWASP Agentic Taxonomy"],
 
         quiz: {
             id: "agents_quiz",
@@ -3238,6 +3263,30 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                                 ],
                                 explanation: "Keyword gates fall to quoting. Categorization must separate instruction from payload, or attackers will supply the keywords.",
                                 difficulty: 2, concept: "Prompt Categorization Gate"
+                            },
+                            {
+                                id: "q9", type: "multiple-choice",
+                                question: "An agent holds a valid, unexpired access token issued for MCP server A and presents it to MCP server B. Per the 2026-07-28 MCP authorization spec, what must server B do?",
+                                options: [
+                                    { text: "Reject with 401 — tokens MUST be issued specifically for that server (RFC 8707 audience binding), and forwarding tokens downstream is forbidden", isCorrect: true },
+                                    { text: "Accept — a valid signature from a trusted authorization server is enough", isCorrect: false },
+                                    { text: "Accept but log a warning for the security team", isCorrect: false },
+                                    { text: "Accept and re-issue its own token to the agent", isCorrect: false }
+                                ],
+                                explanation: "Audience binding is the spec's load-bearing control: clients MUST send the resource parameter on both authorization and token requests, and servers MUST validate the token was issued specifically for them. 'Valid token' ≠ 'authorized here' — the PBAC lesson one layer down.",
+                                difficulty: 2, concept: "MCP Audience Binding"
+                            },
+                            {
+                                id: "q10", type: "multiple-choice",
+                                question: "An agent chains two individually permitted tools — search (allowed) and email (allowed) — and exfiltrates restricted data. Which OWASP Agentic Top 10 risk is this, and what does the course's composed-action limit say?",
+                                options: [
+                                    { text: "ASI02 Tool Misuse & Exploitation — allowed steps composing into a violation; AND-semantics across identities does not stop it, so model dangerous compositions explicitly", isCorrect: true },
+                                    { text: "ASI01 Agent Goal Hijack — an attacker changed the agent's goal", isCorrect: false },
+                                    { text: "Not a risk — each step was individually permitted, so the chain is compliant", isCorrect: false },
+                                    { text: "ASI10 Rogue Agents — the agent misaligned on its own", isCorrect: false }
+                                ],
+                                explanation: "ASI02's canonical example is chaining a harmless tool with a sensitive API. Per-step permission checks miss composition; the Enforcement Limits section requires modeling dangerous compositions explicitly (LLM03:2026 Excessive Agency is the umbrella risk).",
+                                difficulty: 2, concept: "OWASP Agentic Taxonomy"
                             }
                         ]
                     },
