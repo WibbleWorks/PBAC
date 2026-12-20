@@ -534,7 +534,7 @@ const COURSE_DATA = {
 
                         <div class="lesson-section">
                             <h3>📋 Reasons, Not Just Booleans</h3>
-                            <p>A bare <code>true/false</code> cannot be audited or debugged. Production PDP responses carry <strong>which policies determined the decision</strong> (Cedar determining-policies, OPA decision logs, OpenFGA tuples used, PlainID access-policy names). Denials log the reason; the simulator in this lesson's lab shows why each scenario passes or fails.</p>
+                            <p>A bare <code>true/false</code> cannot be audited or debugged. Production PDP responses carry <strong>which policies determined the decision</strong> (Cedar determining-policies, OPA decision logs, OpenFGA tuples used, PlainID access-policy names). Denials log the reason; the simulator in this lesson's lab shows why each scenario passes or fails. And verify the engine, not just the policy: authorization engines do ship verdict-flipping bugs (the 2026 OpenFGA advisory record is the case study) — Lesson 14 covers the hygiene that catches them.</p>
                         </div>
 
                         <div class="lesson-section">

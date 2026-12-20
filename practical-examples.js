@@ -1594,7 +1594,7 @@ forbid (
         subtitle: "Models API, writes, checks, and list-objects",
         level: "advanced",
         number: 14,
-        estimatedTime: 70,
+        estimatedTime: 75,
         difficulty: 3,
         prerequisites: ["openfga_foundations"],
 
@@ -1641,10 +1641,21 @@ condition office_hours(ip: string, now: string) {
                     <li><strong>List-objects before check-storms:</strong> rendering <em>all docs anne can view</em> via per-doc checks is N+1 authorization; list-objects is the designed path. Bound it like any listing: type + relation filters, pagination, and product limits (see quiz q7 — unbounded reverse queries are a DoS vector).</li>
                 </ul>
             </div>
+
+            <div class="lesson-section">
+                <h3>🛡️ Engines Fail Open Too (Advisory Hygiene)</h3>
+                <p>Everything so far covers <em>your</em> mistakes: wrong tuples, stale caches, fail-open configs. There is a third failure class you cannot policy around — <strong>bugs in the engine itself</strong>. OpenFGA's 2026 advisory record is the case study: cache-key collisions that return wrong verdicts (CVE-2026-34972, BatchCheck dedup; CVE-2026-41131 and CVE-2026-33729, conditional-tuple caching — each patched in a point release during 2026), then a November 2026 batch of incorrect-authorization advisories that all required upgrading to v1.23.0. A PDP that quietly returns ALLOW because of a cache-key collision is a fail-open bug wearing an authorization engine's clothing.</p>
+                <ul>
+                    <li><strong>Subscribe to advisories:</strong> watch GitHub security advisories for every engine in your estate (OPA, Cedar, OpenFGA, Gatekeeper) and treat them like CVEs in your own code — because they are.</li>
+                    <li><strong>Pin and bump deliberately:</strong> run the pinned version (this course's versions.js tracks the current release), upgrade on your schedule after testing — never <code>:latest</code>.</li>
+                    <li><strong>Replay the decision corpus on every engine bump:</strong> the decision-diff harness from Lesson 20 is not only for policy changes — run it against the new engine version too. Verdict flips from an engine upgrade need the same one-line justification as policy flips.</li>
+                    <li><strong>Test the cache path when advisories mention caching:</strong> exercise a cached check twice with different inputs — that is exactly the shape of the collision bugs above.</li>
+                </ul>
+            </div>
             ${renderPolicyLab('Trace how team-transitive paths resolve through two hops.')}
         `,
 
-        concepts: ["Model Versioning", "Tuple Writes and Revocation", "List-Objects", "Contextual Tuples", "Cache Invalidation on Revoke"],
+        concepts: ["Model Versioning", "Tuple Writes and Revocation", "List-Objects", "Contextual Tuples", "Cache Invalidation on Revoke", "Engine Advisory Hygiene", "Upgrade Decision-Diff"],
 
         quiz: {
             id: "fga_prod_quiz",
@@ -1748,6 +1759,30 @@ condition office_hours(ip: string, now: string) {
                                 ],
                                 explanation: "Relation renames reinterpret stored tuples. Expand-migrate-contract, exactly like database schemas.",
                                 difficulty: 1, concept: "Model Versioning"
+                            },
+                            {
+                                id: "q9", type: "multiple-choice",
+                                question: "You bumped OpenFGA across a minor version. The test suite is green, but a canary user's check silently flipped from deny to allow. What should have caught this?",
+                                options: [
+                                    { text: "Replaying the decision corpus against the new engine version — engine bumps need the same decision-diff gate as policy changes", isCorrect: true },
+                                    { text: "Nothing — a green unit-test suite means the upgrade is safe", isCorrect: false },
+                                    { text: "Nothing — engine upgrades never change semantics", isCorrect: false },
+                                    { text: "A server restart — restarts clear bad caches", isCorrect: false }
+                                ],
+                                explanation: "The 2026 OpenFGA advisories (cache-key collisions, conditional-tuple caching) flipped verdicts under green test suites. Replay the decision corpus on the new engine version before the bump ships (Lesson 20).",
+                                difficulty: 2, concept: "Upgrade Decision-Diff"
+                            },
+                            {
+                                id: "q10", type: "multiple-choice",
+                                question: "An OpenFGA advisory reports that conditional-tuple caching can collide cache keys and return the wrong verdict. Correct response?",
+                                options: [
+                                    { text: "Treat it like a CVE in your own code: upgrade promptly, and add a regression test exercising the cached path twice with different inputs", isCorrect: true },
+                                    { text: "Wait for the next major release — vendors only fix bugs in majors", isCorrect: false },
+                                    { text: "Cache collisions are a performance issue, not a security issue", isCorrect: false },
+                                    { text: "Roll tuples back to before the advisory date", isCorrect: false }
+                                ],
+                                explanation: "An engine returning the wrong verdict is fail-open in the authorization path. Subscribe to engine advisories, bump pinned versions deliberately, and test the cached path — collision bugs are exactly that shape.",
+                                difficulty: 2, concept: "Engine Advisory Hygiene"
                             }
                         ]
                     },
@@ -2754,6 +2789,7 @@ test_admin_full_access if {
                     <li><strong>Gate:</strong> fmt + tests + coverage + schema-validate on every PR touching policy, tuples, or schemas. Red = no merge.</li>
                     <li><strong>Two-person rule:</strong> policy changes need a second approver who replays the decision diff (which requests flip verdict?).</li>
                     <li><strong>Decision-diff previews:</strong> run the new bundle against sampled production inputs; list every flipped verdict for the reviewer.</li>
+                    <li><strong>Engine-upgrade decision-diff:</strong> bumping an engine version is a change too — replay the same decision corpus on old and new versions before the bump ships (Lesson 14: engines ship bugs; cache-key collisions have flipped real verdicts).</li>
                     <li><strong>AI-generated policy:</strong> untrusted input — same gates, plus a human owns the merge.</li>
                 </ul>
             </div>
