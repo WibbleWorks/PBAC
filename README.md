@@ -64,7 +64,7 @@ PBAC/
 ├── main.js                 # Course controller (PBAC-branded storage keys)
 ├── auth.js                 # Optional Supabase sync
 ├── docs/                   # CONTENT_MODEL.md + lesson.schema.json + COUNCIL_REVIEW.md
-├── lessons/                # JSON mirror of all 24 lessons (extracted, schema-validated, drift-checked in CI)
+├── lessons/                # JSON mirror of all 26 lessons (extracted, schema-validated, drift-checked in CI)
 ├── scripts/                # validate-lessons (+JSON mirror), extract-lessons, check-concept-coverage, lint-version-pinning
 └── tests/                  # smoke.mjs + a11y.mjs
 ```
