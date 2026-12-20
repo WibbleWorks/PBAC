@@ -1,8 +1,8 @@
 # Policy-Based Access Control Course
 
-An interactive, browser-based PBAC course covering authorization foundations, OPA/Rego, Cedar, OpenFGA, XACML/ALFA, Immuta, PlainID, K8s admission, CI policy gates, data filtering, enforcement architecture, and two build-and-defend capstones. Same framework as the GenAI and Quantum courses (static shell + adaptive quizzes + canvas Policy Lab); 24 lessons; 192-question bank (8 per lesson, 5 sampled per attempt); 2 capstone projects with rubrics.
+An interactive, browser-based PBAC course covering authorization foundations, OPA/Rego, Cedar, OpenFGA, XACML/ALFA, Immuta, PlainID, K8s admission, CI policy gates, data filtering, enforcement architecture, and two build-and-defend capstones. Same framework as the GenAI and Quantum courses (static shell + adaptive quizzes + canvas Policy Lab); 24 lessons; 196-question bank (8–10 per lesson, 5 sampled per attempt); 2 capstone projects with rubrics.
 
-> **Status:** 24 lessons across 5 levels, 192 quiz questions in banks (8 per lesson, 5 sampled per attempt, shuffled with review mode), 2 capstones with rubrics, 8 Policy Lab visualizers. Every vendor example critically reviewed against official docs (Sept 2026) plus real-world GitHub repos.
+> **Status:** 24 lessons across 5 levels, 196 quiz questions in banks (8–10 per lesson, 5 sampled per attempt, shuffled with review mode), 2 capstones with rubrics, 8 Policy Lab visualizers. Every vendor example critically reviewed against official docs (Sept 2026; currency re-verified Dec 2026 — see `docs/VERIFY-2026-12.md`) plus real-world GitHub repos. Version pins live in `versions.js` (single source of truth) and are freshness-gated in CI.
 
 ## Course Overview
 
@@ -73,6 +73,8 @@ PBAC/
 2. Navigate via the sidebar (☰ on mobile), run Policy Lab scenarios, take each knowledge check (60% to advance).
 3. Validate changes: `node --check *.js && node scripts/validate-lessons.mjs && node tests/smoke.mjs`.
 
-## Sources reviewed (Sept 2026)
+## Sources reviewed (Sept 2026; currency re-verified Dec 2026)
 
 OPA docs (openpolicyagent.org) · Cedar docs (cedarpolicy.com) · OpenFGA docs (openfga.dev) · Immuta docs 2026.1 · PlainID docs · GitHub: AB-Lindex/rest-rego, mouton0815/authorization-with-open-policy-agent, saonam/opa-rbac, dSofikitis/zerotrust-gatekeeper, Envoy+OPA payments gateway write-up, OPA+Keycloak one-sheet, Hoop.dev JWT+OPA guide, purnima-jain/opa-access-control-rest-api.
+
+Dec 2026 re-verification (full record: `docs/VERIFY-2026-12.md`): OPA 1.23.x + Regal + agent-tool-calling docs · OpenFGA v1.23.1 + 2026 advisory record · Cedar 4.16 (cargo-only; the npm package never existed) · Gatekeeper 3.24 / Conftest 0.71 (both active) · MCP authorization spec 2026-07-28 · OWASP LLM Top 10 2026 + Agentic Top 10 (ASI01–ASI10) · vendor landscape consolidation (Warrant→WorkOS FGA; Styra DAS and Aserto SaaS wound down).
