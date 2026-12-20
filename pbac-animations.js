@@ -151,17 +151,20 @@ class PBACAnimations {
                 return base + `
                     <select onchange="animations.setRegoScenario(parseInt(this.value,10))" aria-label="Rego scenario">
                         ${this.regoScenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('')}
-                    </select>`;
+                    </select>
+                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy this scenario's input as JSON for opa eval">📋 Copy scenario</button>`;
             case 'cedar-sim':
                 return base + `
                     <select onchange="animations.setCedarScenario(parseInt(this.value,10))" aria-label="Cedar scenario">
                         ${this.cedarScenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('')}
-                    </select>`;
+                    </select>
+                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy this scenario's request and entities as JSON">📋 Copy scenario</button>`;
             case 'openfga-graph':
                 return base + `
                     <select onchange="animations.setFgaScenario(parseInt(this.value,10))" aria-label="OpenFGA scenario">
                         ${this.fgaScenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('')}
-                    </select>`;
+                    </select>
+                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy this scenario's tuples and check as JSON for the fga CLI">📋 Copy scenario</button>`;
             case 'data-masking-sim':
                 return base + `
                     <select onchange="animations.setMaskRole(this.value)" aria-label="Viewer role">
@@ -191,6 +194,90 @@ class PBACAnimations {
     setFgaScenario(i) { this.fgaScenario = i; this.drawFrame(); }
     setMaskRole(v) { this.maskRole = v; this.drawFrame(); }
     setAuthPattern(v) { this.authPattern = v; this.drawFrame(); }
+
+    // ---- copy scenario (Task 11 of the Dec 2026 remediation plan) -----------
+    // Dump the exact input the canvas is evaluating so learners can reproduce
+    // the verdict outside the sim: Rego scenarios become Lesson 7's input
+    // document (roles/groups/method/path), Cedar scenarios become a
+    // request+entities JSON mirroring Lesson 8's shape, OpenFGA scenarios
+    // become tuples + a structured check for the fga CLI.
+    copyScenario() {
+        let payload = null, hint = '';
+        if (this.currentAnimation === 'rego-playground') {
+            const s = this.regoScenarios[this.regoScenario] || this.regoScenarios[0];
+            payload = {
+                roles: s.roles,
+                groups: s.groups,
+                method: s.method,
+                path: '/teams/' + (s.teamId || '123')  // Lesson 7 trim_prefix shape
+            };
+            hint = 'Paste into input.json, then: opa eval -i input.json -d request.rego "data.demo.allow"  (Lesson 7 policy — note eval -i does NOT wrap under "input").';
+        } else if (this.currentAnimation === 'cedar-sim') {
+            const s = this.cedarScenarios[this.cedarScenario] || this.cedarScenarios[0];
+            const resourceAttrs = { private: !!s.priv };
+            if (s.owner) resourceAttrs.owner = 'User::"' + s.owner + '"';
+            // owner === null -> attribute intentionally ABSENT: that is the
+            // missing-attribute evaluation-error scenario (Lesson 8 Q6).
+            payload = {
+                request: {
+                    principal: 'User::"' + s.principal + '"',
+                    action: 'Action::"' + s.action + '"',
+                    resource: 'Photo::"' + s.photo + '"',
+                    context: {}
+                },
+                entities: [
+                    { principal: 'User::"' + s.principal + '"', attrs: {} },
+                    { principal: 'Photo::"' + s.photo + '"', attrs: resourceAttrs }
+                ],
+                _note: s.owner === null || s.owner === undefined
+                    ? 'owner attribute intentionally missing — expect an evaluation error on the owner-scoped policy, then default deny.'
+                    : 'Shape-illustrative request/entities (Lesson 8) — verify flag syntax against your pinned cedar CLI.'
+            };
+            hint = 'Use with Lesson 8\'s policy set + schema; "cedar authorize --help" for your pinned version before scripting.';
+        } else if (this.currentAnimation === 'openfga-graph') {
+            const s = this.fgaScenarios[this.fgaScenario] || this.fgaScenarios[0];
+            const parts = String(s.check).trim().split(/\s+/);
+            payload = {
+                tuples: s.tuples,
+                check: {
+                    user: parts[0] || '',
+                    relation: parts[1] || '',
+                    object: parts.slice(2).join(' ')
+                },
+                _note: 'Write each tuple with: fga tuple write --store-id $STORE --model-id $MODEL_ID <user> <relation> <object>  (Lesson 9 model: editor => viewer, transitive teams).'
+            };
+            hint = 'Reproduce: fga tuple write (each tuple) then fga check --user <user> --relation <rel> --object <obj>.';
+        }
+        if (!payload) {
+            this.announce('No copyable input for this visualizer — scenario simulators (Rego, Cedar, OpenFGA) carry copy buttons.');
+            return;
+        }
+        const json = JSON.stringify(payload, null, 2);
+        const done = () => this.announce('Scenario JSON copied to clipboard. ' + hint);
+        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(json).then(done).catch(() => this._fallbackCopy(json, hint));
+        } else {
+            this._fallbackCopy(json, hint);
+        }
+    }
+
+    _fallbackCopy(text, hint) {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            this.announce('Scenario copied. ' + hint);
+        } catch (e) {
+            // Last resort: surface it in the status region so nothing is lost.
+            this.announce('Clipboard unavailable. Scenario JSON: ' + text);
+        }
+    }
 
     // ---- frame dispatch ----------------------------------------------------
     drawFrame() {

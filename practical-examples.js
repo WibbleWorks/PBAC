@@ -159,6 +159,7 @@ opa eval -i input.json -d request.rego 'data.policies.allow'
                     <li><strong>Input shape is a contract:</strong> document it; the PEP and the policy must agree, or rules silently miss.</li>
                 </ul>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">🎮 Real-tool bridge: <a href="https://play.openpolicyagent.org" target="_blank" rel="noopener">OPA Playground</a> (runs the <a href="https://www.openpolicyagent.org/projects/regal" target="_blank" rel="noopener">Regal</a> linter inline) — remember the shape difference taught above: the playground wraps your document under <code>{"input": ...}</code>; <code>opa eval -i</code> does not.</p>
             ${renderPolicyLab('Pick the three Rego scenarios and confirm which allow-rule (if any) fires.')}
         `,
 
@@ -563,6 +564,7 @@ unless {
                     <li><strong>Rego vs Cedar instinct check:</strong> Rego asks <em>is allow derivable?</em>; Cedar asks <em>does a permit match AND no forbid match?</em> Both default-deny; Cedar makes the override explicit.</li>
                 </ul>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">🎮 Real-tool bridge: <a href="https://cedarpolicy.com" target="_blank" rel="noopener">cedarpolicy.com</a> (language docs + examples). There is no official public Cedar playground — use the pinned CLI from this course's <code>versions.js</code> (<code>cedar authorize</code>) or the Amazon Verified Permissions console (requires an AWS account).</p>
             ${renderPolicyLab('Run the four photo scenarios: public vs private × owner vs stranger.')}
         `,
 
@@ -737,6 +739,7 @@ type document
                     <li><strong>Model versioning matters:</strong> changing <code>define</code> lines changes every past tuple's meaning. Version models like code and migrate tuples deliberately.</li>
                 </ul>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">🎮 Real-tool bridge: <a href="https://play.fga.dev" target="_blank" rel="noopener">OpenFGA Playground</a> (also ships with a local server at <code>localhost:3000/playground</code> — <a href="https://openfga.dev/docs/getting-started/setup-openfga/playground" target="_blank" rel="noopener">docs</a>). The caveat above still holds: contextual tuples and conditions are not playground material — integration-test those against a real server.</p>
             ${renderPolicyLab('Run the three check scenarios: direct editor, stranger, and team-transitive access.')}
         `,
 
@@ -1315,6 +1318,7 @@ masks.tickets.description.replace.value := {} if {
                     <li><strong>Freshness still applies:</strong> compiled filters embed the requester's attributes at compile time — recompile per request (or per attribute change), never cache across revocations.</li>
                 </ul>
             </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.75rem;">🎮 Real-tool bridge: <a href="https://openpolicyagent.org/docs/filtering" target="_blank" rel="noopener">OPA data-filtering docs</a> — <a href="https://openpolicyagent.org/docs/filtering/fragment" target="_blank" rel="noopener">the valid fragment</a>, <a href="https://openpolicyagent.org/docs/filtering/column-masks" target="_blank" rel="noopener">column masks</a>, <a href="https://openpolicyagent.org/docs/filtering/ucast-syntax" target="_blank" rel="noopener">UCAST syntax</a>, and the <a href="https://openpolicyagent.org/docs/filtering/tutorial-sql-filtering" target="_blank" rel="noopener">SQL tutorial</a> this lesson mirrors.</p>
             ${renderPolicyLab('Preview masking outcomes per role before implementing.')}
         `,
 
