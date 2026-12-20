@@ -2325,7 +2325,7 @@ no_violations if { count(deny_run_as_root) == 0 }
 # aws:PrincipalTag/project (caller) must equal aws:ResourceTag/project (bucket).
 # 40 projects, one policy — access is COMPUTED from tags, not enumerated in roles.`, 'json', 'AWS effective permissions: deny-wins, allow-required, tags compute')
                 }
-                <p>The vocabulary: <strong>identity-based policies</strong> (attached to users/roles), <strong>resource-based policies</strong> (attached to resources — S3 bucket policies, KMS key policies; they can grant across accounts), <strong>SCPs</strong> (Organizations guardrails), <strong>RCPs</strong> (resource control policies, Nov 2024+: org-wide ceilings on what resources may expose — e.g. "no principal outside the org may access this bucket" regardless of bucket policy; service coverage has been expanding through 2026 — S3/KMS/SQS/Secrets Manager/STS at launch, ECR and OpenSearch Serverless in June 2025, Cognito/CloudWatch Logs in Jan 2026, DynamoDB in Feb 2026), <strong>permission boundaries</strong> (per-identity max), and <strong>tag conditions</strong> (ABAC). An S3 bucket policy + an identity policy must BOTH allow for cross-account access — each side alone is half a verdict.</p>
+                <p>The vocabulary: <strong>identity-based policies</strong> (attached to users/roles), <strong>resource-based policies</strong> (attached to resources — S3 bucket policies, KMS key policies; they can grant across accounts), <strong>SCPs</strong> (Organizations guardrails), <strong>RCPs</strong> (resource control policies, Nov 2024+: org-wide ceilings on what resources may expose — e.g. "no principal outside the org may access this bucket" regardless of bucket policy; S3/KMS/SQS/Secrets Manager/STS at launch, more services added since — check current coverage before relying on an RCP for a specific service), <strong>permission boundaries</strong> (per-identity max), and <strong>tag conditions</strong> (ABAC). An S3 bucket policy + an identity policy must BOTH allow for cross-account access — each side alone is half a verdict.</p>
             </div>
 
             <div class="lesson-section">
@@ -2490,9 +2490,9 @@ no_violations if { count(deny_run_as_root) == 0 }
 # 1) Custom role = the EXACT permission list it grants (no inheritance, no delta):
 name: projects/my-project/roles/deployerPlus
 includedPermissions:
-  - run.deployments.create
-  - run.deployments.get                    # dependencies matter: list what the
-  - resourcemanager.projects.getIamPolicy  # job actually needs, not just the headline
+  - run.services.create
+  - run.services.update                   # dependencies matter: list what the
+  - resourcemanager.projects.getIamPolicy # job actually needs, not just the headline
 # 2) A binding attaches a ROLE to MEMBERS — optionally with a CEL condition:
 bindings:
   - role: projects/my-project/roles/deployerPlus
