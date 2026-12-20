@@ -2301,8 +2301,8 @@ no_violations if { count(deny_run_as_root) == 0 }
             </div>
 
             <div class="lesson-section">
-                <h3>🧩 Five Policy Types, One Evaluation Logic</h3>
-                <p>AWS authorization composes five policy types into one effective-permissions verdict. The evaluation logic is AWS-internal — you cannot run it as code — but its shape is learnable, and getting it wrong is how "I allowed it" meetings happen:</p>
+                <h3>🧩 The Policy Vocabulary, One Evaluation Logic</h3>
+                <p>AWS authorization composes several policy types into one effective-permissions verdict. The evaluation logic is AWS-internal — you cannot run it as code — but its shape is learnable, and getting it wrong is how "I allowed it" meetings happen:</p>
                 ${createCodeBlock(`# Last verified: 2026-12 vs AWS IAM docs (policy evaluation logic) + S3 ABAC patterns
 # Effective permissions — order of authority:
 #   1. explicit Deny ANYWHERE (identity, resource, SCP, boundary, session) -> wins, period
@@ -2325,7 +2325,7 @@ no_violations if { count(deny_run_as_root) == 0 }
 # aws:PrincipalTag/project (caller) must equal aws:ResourceTag/project (bucket).
 # 40 projects, one policy — access is COMPUTED from tags, not enumerated in roles.`, 'json', 'AWS effective permissions: deny-wins, allow-required, tags compute')
                 }
-                <p>The vocabulary: <strong>identity-based policies</strong> (attached to users/roles), <strong>resource-based policies</strong> (attached to resources — S3 bucket policies, KMS key policies; they can grant across accounts), <strong>SCPs</strong> (Organizations guardrails), <strong>permission boundaries</strong> (per-identity max), and <strong>tag conditions</strong> (ABAC). An S3 bucket policy + an identity policy must BOTH allow for cross-account access — each side alone is half a verdict.</p>
+                <p>The vocabulary: <strong>identity-based policies</strong> (attached to users/roles), <strong>resource-based policies</strong> (attached to resources — S3 bucket policies, KMS key policies; they can grant across accounts), <strong>SCPs</strong> (Organizations guardrails), <strong>RCPs</strong> (resource control policies, Nov 2024+: org-wide ceilings on what resources may expose — e.g. "no principal outside the org may access this bucket" regardless of bucket policy; service coverage has been expanding through 2026 — S3/KMS/SQS/Secrets Manager/STS at launch, ECR and OpenSearch Serverless in June 2025, Cognito/CloudWatch Logs in Jan 2026, DynamoDB in Feb 2026), <strong>permission boundaries</strong> (per-identity max), and <strong>tag conditions</strong> (ABAC). An S3 bucket policy + an identity policy must BOTH allow for cross-account access — each side alone is half a verdict.</p>
             </div>
 
             <div class="lesson-section">
@@ -2485,20 +2485,24 @@ no_violations if { count(deny_run_as_root) == 0 }
         content: `
             <div class="lesson-section">
                 <h3>☁️ GCP: Roles + CEL Conditions</h3>
-                <p>Google Cloud IAM has three role tiers — <strong>primitive</strong> (Owner/Editor/Viewer), <strong>predefined</strong> (per-product, e.g. <code>roles/storage.objectViewer</code>), and <strong>custom</strong> — and custom roles are <em>missing-permissions deltas</em>: you list what the closest predefined role lacks, not the whole permission set. The distinctive feature is <strong>conditions</strong>: a CEL expression attached to a binding decides <em>when</em> the grant applies — time-boxed grants, resource-scoped grants, ABAC at fleet scale. It is the same CEL language family as Kubernetes ValidatingAdmissionPolicy (Lesson 15) — the convergence this course keeps pointing at.</p>
-                ${createCodeBlock(`# Last verified: 2026-12 vs Google Cloud IAM docs — shape-illustrative, verify flags
-# 1) Custom role = the MISSING-permissions delta over a base role (not a full list):
+                <p>Google Cloud IAM has three role types: <strong>basic</strong> roles (Admin/Writer/Reader — broad access; Owner/Editor/Viewer survive as <em>legacy basic roles</em>, formerly "primitive", and you <strong>cannot attach conditions</strong> to their bindings), <strong>predefined</strong> roles (per-product, e.g. <code>roles/storage.objectViewer</code>), and <strong>custom</strong> roles. A custom role grants <em>exactly the user-specified permission list you author</em> — there is no inheritance and no delta: the console's "base a custom role on a predefined role" flow is a design aid, but the saved role grants what <code>includedPermissions</code> lists, full stop. (The docs' own caution is worth internalizing: anyone who can edit custom roles can grant themselves unlimited access — keep role editors scarce.) The distinctive feature is <strong>conditions</strong>: a CEL expression attached to a binding decides <em>when</em> the grant applies — time-boxed grants, resource-scoped grants, ABAC at fleet scale. Same CEL family as Kubernetes ValidatingAdmissionPolicy (Lesson 15). And like AWS's explicit deny, GCP has <strong>IAM deny policies</strong>: a deny that overrides any allow.</p>
+                ${createCodeBlock(`# Last verified: 2026-12-20 vs Google Cloud IAM docs (roles-overview, conditions)
+# 1) Custom role = the EXACT permission list it grants (no inheritance, no delta):
 name: projects/my-project/roles/deployerPlus
 includedPermissions:
-  - run.deployments.create        # what Editor lacks — that delta IS the role
-# 2) A condition attaches CEL to a binding — the grant applies only when it holds:
-#    bindings:
-#      - address: { permissions: [run.deployments.create] }
-#        condition:
-#          title: time-boxed-migration
-#          expression: request.time < timestamp('2027-01-01T00:00:00Z')
-#    Documented GCP condition patterns: time-boxing (request.time < timestamp(...)),
-#    resource matching (request.resource.type == '...'). Same CEL as K8s VAP (L15).`, 'yaml', 'GCP: custom roles are deltas; conditions are CEL on bindings')}
+  - run.deployments.create
+  - run.deployments.get                    # dependencies matter: list what the
+  - resourcemanager.projects.getIamPolicy  # job actually needs, not just the headline
+# 2) A binding attaches a ROLE to MEMBERS — optionally with a CEL condition:
+bindings:
+  - role: projects/my-project/roles/deployerPlus
+    members: [group:sre@example.com]
+    condition:
+      title: time-boxed-migration
+      expression: request.time < timestamp('2027-01-01T00:00:00Z')
+#    Documented condition patterns: time-boxing (request.time < timestamp(...)),
+#    resource matching (request.resource.type == '...'). Same CEL as K8s VAP (L15).
+#    Legacy basic-role bindings (Owner/Editor/Viewer) cannot carry conditions.`, 'yaml', 'GCP: roles list what they grant; bindings attach roles to members; conditions gate when')}
             </div>
 
             <div class="lesson-section">
@@ -2507,6 +2511,7 @@ includedPermissions:
                 <ul>
                     <li><strong>Azure RBAC</strong> = role <em>definitions</em> (what permissions exist) + role <em>assignments</em> (which principal gets which role at which <strong>scope</strong> — subscription, resource group, or resource). Scopes inherit downward: an assignment at the subscription level reaches every resource beneath it.</li>
                     <li><strong>Conditional Access</strong> is a sign-in control plane (MFA, device, location gates at authentication time) — it is NOT per-API-call authorization. Do not let a slide deck conflate them: CA decides whether the session starts; RBAC decides what the session may do.</li>
+                    <li><strong>ABAC arrived (partially):</strong> role-assignment conditions are GA for Blob Storage (incl. ADLS Gen2), Queue Storage, and ACR repository permissions — conditions can only <em>restrict</em> the base role, never expand it. Key Vault ABAC was still preview through 2026 — check current status before betting a control on it.</li>
                     <li><strong>Entra ID</strong> is the identity foundation underneath (and the surface where agent identities now land — Lesson 24).</li>
                 </ul>
             </div>
@@ -2530,9 +2535,9 @@ includedPermissions:
                 <h3>🔗 The Hybrid Pattern That Works</h3>
                 <ul>
                     <li><strong>PDP layer owns business rules:</strong> tenant/team/ownership rules live in Rego/Cedar/OpenFGA — versioned, deny-tested, decision-diffed. They change weekly; they deserve the test harness.</li>
-                    <li><strong>Cloud IAM owns the org floor:</strong> SCPs/boundaries ceiling destructive actions org-wide — grants your PDP bugs cannot talk their way out of, because the provider enforces them independently of your decision path.</li>
+                    <li><strong>Cloud IAM owns the org floor:</strong> AWS SCPs/boundaries (and RCPs for resource-side ceilings) ceiling destructive actions org-wide — grants your PDP bugs cannot talk their way out of, because the provider enforces them independently of your decision path. Other clouds have counterparts, not synonyms: GCP organization-policy constraints + IAM deny policies; Azure management-group policies + RBAC.</li>
                     <li><strong>Neither replaces the other:</strong> a PDP bug does not open the SCP floor; an SCP ceiling does not leak tenant data. Defense in depth with each layer owning the invariants it can actually test.</li>
-                    <li><strong>Portability dividend:</strong> business rules in open languages survive a cloud migration; the IAM floor gets re-expressed per provider (SCPs on AWS, organization policies on GCP) — that re-expression is planned work, not an incident.</li>
+                    <li><strong>Portability dividend:</strong> business rules in open languages survive a cloud migration; the IAM floor gets re-expressed per provider in each provider's dialect — that re-expression is planned work, not an incident.</li>
                 </ul>
             </div>
             ${renderPolicyLab('Compare the decision models — cloud IAM vs PDP vs relationship graphs answer different questions.')}
@@ -2561,14 +2566,14 @@ includedPermissions:
                 },
                 {
                     id: "q2", type: "multiple-choice",
-                    question: "A GCP custom role must list what?",
+                    question: "A GCP custom role's includedPermissions list defines what?",
                     options: [
-                        { text: "The MISSING permissions — the delta over the closest predefined role, not the full permission set", isCorrect: true },
-                        { text: "Every permission the role grants, exhaustively", isCorrect: false },
-                        { text: "The users assigned to it", isCorrect: false },
-                        { text: "A CEL condition per permission", isCorrect: false }
+                        { text: "Every permission the role grants — no inheritance or delta: the saved role grants exactly what it lists", isCorrect: true },
+                        { text: "Only the delta over a base role — the base role's permissions are inherited", isCorrect: false },
+                        { text: "The principals the role may be assigned to", isCorrect: false },
+                        { text: "The CEL conditions under which the role applies", isCorrect: false }
                     ],
-                    explanation: "Custom roles are deltas: list what Editor/Viewer lacks and the role is complete. Listing everything re-invents a predefined role and drifts from it.",
+                    explanation: "Docs-verified: 'when you grant a role to a principal, the principal gets all of the permissions in the role.' The console's base-role flow is a design aid only — there is no delta semantics. (Believing custom roles are deltas is a real misconception — this question now traps it.)",
                     difficulty: 1, concept: "GCP Roles and CEL Conditions"
                 },
                 {
