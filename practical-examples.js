@@ -2743,7 +2743,7 @@ condition_request(requestParams, identity) if {
         subtitle: "opa test, schema validation, CI gates, reviews",
         level: "expert",
         number: 20,
-        estimatedTime: 70,
+        estimatedTime: 75,
         difficulty: 4,
         prerequisites: ["architecture_patterns"],
 
@@ -2786,12 +2786,13 @@ test_admin_full_access if {
             <div class="lesson-section">
                 <h3>🚦 CI Gates and Change Review</h3>
                 <ul>
-                    <li><strong>Gate:</strong> fmt + tests + coverage + schema-validate on every PR touching policy, tuples, or schemas. Red = no merge.</li>
+                    <li><strong>Gate:</strong> regal lint + fmt + tests + coverage + schema-validate on every PR touching policy, tuples, or schemas. Red = no merge.</li>
                     <li><strong>Two-person rule:</strong> policy changes need a second approver who replays the decision diff (which requests flip verdict?).</li>
                     <li><strong>Decision-diff previews:</strong> run the new bundle against sampled production inputs; list every flipped verdict for the reviewer.</li>
                     <li><strong>Engine-upgrade decision-diff:</strong> bumping an engine version is a change too — replay the same decision corpus on old and new versions before the bump ships (Lesson 14: engines ship bugs; cache-key collisions have flipped real verdicts).</li>
                     <li><strong>AI-generated policy:</strong> untrusted input — same gates, plus a human owns the merge.</li>
                 </ul>
+                <p><strong>Static analysis before tests (Regal):</strong> <code>opa test</code> proves behavior on the inputs you tried; <a href="https://www.openpolicyagent.org/projects/regal">Regal</a> — the OPA project's Rego linter, debugger, and language server (60+ rules, integrated into the Rego playground) — inspects the source itself for bugs, performance traps, and style drift before any test runs. OPA's 1.0 guidance recommends <code>regal lint</code> alongside <code>opa test</code>; wire it into the same PR gate and give authors the Regal language server so findings surface while typing. (Conftest — Lesson 16 — remains the manifest-testing convenience layer for CI; it is not a replacement for either.)</p>
             </div>
 
             <div class="lesson-section">
@@ -2802,7 +2803,7 @@ test_admin_full_access if {
             ${renderPolicyLab('Toggle default-deny off and watch the property tests go red.')}
         `,
 
-        concepts: ["Regression Tests", "Cedar Schema Validation", "Decision-Diff Review", "Deny Coverage", "Pinned Engine Versions"],
+        concepts: ["Regression Tests", "Cedar Schema Validation", "Decision-Diff Review", "Deny Coverage", "Pinned Engine Versions", "Regal Static Analysis"],
 
         quiz: {
             id: "testing_quiz",
@@ -2906,6 +2907,18 @@ test_admin_full_access if {
                                 ],
                                 explanation: "Version drift between regions is a split-brain fleet. Pin, assert, and test the matrix you ship.",
                                 difficulty: 3, concept: "Pinned Engine Versions"
+                            },
+                            {
+                                id: "q9", type: "multiple-choice",
+                                question: "opa test is green on every policy file. What does adding regal lint to the same CI gate still catch?",
+                                options: [
+                                    { text: "Source-level bugs and performance traps tests never exercise — dead rules, shadowing, unsafe patterns, style drift — before tests run", isCorrect: true },
+                                    { text: "Nothing — if tests pass, linting is cosmetic", isCorrect: false },
+                                    { text: "Only formatting, which the formatter already covers", isCorrect: false },
+                                    { text: "Runtime verdicts on inputs missing from the test fixtures", isCorrect: false }
+                                ],
+                                explanation: "Tests prove behavior on the inputs you tried; Regal (the OPA project's linter/language server, 60+ rules) inspects the source itself. OPA's 1.0 guidance recommends regal lint alongside opa test in the same gate.",
+                                difficulty: 2, concept: "Regal Static Analysis"
                             }
                         ]
                     },
