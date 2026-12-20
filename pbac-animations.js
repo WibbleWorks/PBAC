@@ -129,9 +129,11 @@ class PBACAnimations {
         `;
         switch (type) {
             case 'policy-flow':
+                // aria-labels must CONTAIN the visible text (axe
+                // label-content-name-mismatch): "← Prev" ⊂ "← Prev (previous step)"
                 return base + `
-                    <button class="btn-small" onclick="animations.flowPrev()" aria-label="Previous step">← Prev</button>
-                    <button class="btn-small" onclick="animations.flowNext()" aria-label="Next step">Next →</button>
+                    <button class="btn-small" onclick="animations.flowPrev()" aria-label="← Prev (previous step)">← Prev</button>
+                    <button class="btn-small" onclick="animations.flowNext()" aria-label="Next → (next step)">Next →</button>
                     <span style="font-size:0.75rem;">Step <span id="flowStepN">1</span>/7</span>`;
             case 'rbac-abac-compare':
                 return base + `
@@ -152,19 +154,19 @@ class PBACAnimations {
                     <select onchange="animations.setRegoScenario(parseInt(this.value,10))" aria-label="Rego scenario">
                         ${this.regoScenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('')}
                     </select>
-                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy this scenario's input as JSON for opa eval">📋 Copy scenario</button>`;
+                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy scenario — input as JSON for opa eval">📋 Copy scenario</button>`;
             case 'cedar-sim':
                 return base + `
                     <select onchange="animations.setCedarScenario(parseInt(this.value,10))" aria-label="Cedar scenario">
                         ${this.cedarScenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('')}
                     </select>
-                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy this scenario's request and entities as JSON">📋 Copy scenario</button>`;
+                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy scenario — request and entities as JSON">📋 Copy scenario</button>`;
             case 'openfga-graph':
                 return base + `
                     <select onchange="animations.setFgaScenario(parseInt(this.value,10))" aria-label="OpenFGA scenario">
                         ${this.fgaScenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('')}
                     </select>
-                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy this scenario's tuples and check as JSON for the fga CLI">📋 Copy scenario</button>`;
+                    <button class="btn-small" onclick="animations.copyScenario()" aria-label="Copy scenario — tuples and check as JSON for the fga CLI">📋 Copy scenario</button>`;
             case 'data-masking-sim':
                 return base + `
                     <select onchange="animations.setMaskRole(this.value)" aria-label="Viewer role">

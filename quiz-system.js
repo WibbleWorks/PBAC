@@ -469,7 +469,10 @@ class QuizSystem {
                 html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
             });
             if (displayAns === null) {
-                html += `<p style="color: var(--ai-red); font-size: 0.8rem;">You skipped this question.</p>`;
+                // #fecaca (not --ai-red #ef4444): 5.2:1 on --surface-light, WCAG AA
+                // for small text. axe caught the red-on-slate failure in the
+                // missed-review state; same latent bug fixed here proactively.
+                html += `<p style="color: #fecaca; font-size: 0.8rem;">You skipped this question.</p>`;
             }
             if (question.explanation) {
                 html += `<p style="color: var(--text-secondary); font-size: 0.85rem; margin-top:0.5rem;"><strong>Explanation:</strong> ${question.explanation}</p>`;
@@ -567,7 +570,7 @@ class QuizSystem {
                 html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
             });
             if (item.p === null) {
-                html += `<p style="color: var(--ai-red); font-size: 0.8rem;">You did not answer this one (skipped or timed out).</p>`;
+                html += `<p style="color: #fecaca; font-size: 0.8rem;">You did not answer this one (skipped or timed out).</p>`;
             }
             if (question.explanation) {
                 html += `<p style="color: var(--text-secondary); font-size: 0.85rem; margin-top:0.5rem;"><strong>Explanation:</strong> ${question.explanation}</p>`;
