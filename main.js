@@ -29,6 +29,7 @@ class PBACourse {
         this.masteredTopicsEl = null;
         this.avgScoreEl = null;
         this.confidenceLevelEl = null;
+        this.missedReviewBtn = null;
         
         // Systems
         this.animations = null;
@@ -54,6 +55,7 @@ class PBACourse {
         this.masteredTopicsEl = document.getElementById('masteredTopics');
         this.avgScoreEl = document.getElementById('avgScore');
         this.confidenceLevelEl = document.getElementById('confidenceLevel');
+        this.missedReviewBtn = document.getElementById('missedReviewBtn');
 
         // Flush the open dwell interval so background time is not billed.
         document.addEventListener('visibilitychange', () => {
@@ -565,6 +567,13 @@ class PBACourse {
         if (resetBtn) {
             resetBtn.addEventListener('click', () => this.confirmResetProgress());
         }
+
+        // Spaced-repetition review queue (Task 10 of the Dec 2026 remediation plan)
+        if (this.missedReviewBtn) {
+            this.missedReviewBtn.addEventListener('click', () => {
+                if (window.quiz) window.quiz.showMissedReview();
+            });
+        }
     }
 
     // Export all progress as a downloadable JSON file.
@@ -1005,6 +1014,13 @@ class PBACourse {
         const mastered = Object.values(this.confidenceLevels).filter(c => c >= 80).length;
         if (this.masteredTopicsEl) {
             this.masteredTopicsEl.textContent = mastered;
+        }
+
+        // Spaced-repetition badge (Task 10): keep the sidebar button's count fresh
+        if (this.missedReviewBtn && window.quiz && typeof window.quiz.getMissedCount === 'function') {
+            const missedN = window.quiz.getMissedCount();
+            this.missedReviewBtn.textContent = `🔁 Review missed (${missedN})`;
+            this.missedReviewBtn.disabled = missedN === 0;
         }
     }
     

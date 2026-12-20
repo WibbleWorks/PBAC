@@ -405,8 +405,8 @@ class QuizSystem {
                 dur: this.startTime ? Math.max(0, Math.round((Date.now() - this.startTime) / 1000)) : null,
                 n: totalQuestions,
                 q: userOriginalAnswers.map((a, i) => a
-                    ? { q: a.origQuestionIdx, c: a.correct ? 1 : 0 }
-                    : { q: this.questionOrder[i], c: 0 })
+                    ? { q: a.origQuestionIdx, c: a.correct ? 1 : 0, p: a.origOptionIdx }
+                    : { q: this.questionOrder[i], c: 0, p: null })
             });
             if (this.attempts.length > this._maxAttempts) {
                 this.attempts = this.attempts.slice(-this._maxAttempts);
@@ -490,6 +490,104 @@ class QuizSystem {
         }
     }
 
+    // ---- Spaced-repetition review queue (Task 10 of the Dec 2026 remediation
+    // plan). Attempts already record per-question outcomes; this turns the
+    // not-yet-recovered ones into a study list ACROSS ALL lessons. Queue
+    // membership is the recovery tracker: a question drops out when a future
+    // attempt answers it correctly. No PII; same localStorage caps.
+    _missedQueue(limit = 15) {
+        const latest = new Map(); // "lessonId|bankIdx" -> most recent outcome
+        for (const a of this.attempts) {
+            if (!a || !a.lesson || !Array.isArray(a.q)) continue;
+            for (const r of a.q) {
+                if (!r || typeof r.q !== 'number') continue;
+                const key = a.lesson + '|' + r.q;
+                const prev = latest.get(key);
+                if (!prev || String(a.ts || '') >= String(prev.ts || '')) {
+                    latest.set(key, {
+                        c: r.c,
+                        // 'legacy' records (pre-Task-10) have no `p` key at all —
+                        // keep that distinct from `p: null` (answered-by-timeout)
+                        p: ('p' in r ? r.p : undefined),
+                        ts: a.ts || '',
+                        quizId: a.quiz || null
+                    });
+                }
+            }
+        }
+        const queue = [];
+        for (const [key, v] of latest) {
+            if (v.c === 0) {
+                const sep = key.indexOf('|');
+                queue.push({ lessonId: key.slice(0, sep), qIdx: Number(key.slice(sep + 1)), ...v });
+            }
+        }
+        queue.sort((x, y) => String(y.ts).localeCompare(String(x.ts)));
+        return { total: queue.length, items: queue.slice(0, limit) };
+    }
+
+    getMissedCount() {
+        try { return this._missedQueue(1).total; } catch (e) { return 0; }
+    }
+
+    showMissedReview() {
+        if (!this.quizContainer) return;
+        const { total, items } = this._missedQueue(15);
+        this.quizContainer.classList.add('show');
+        if (!items.length) {
+            this.quizContainer.innerHTML = `
+                <div class="quiz-results">
+                    <h3>🔁 Review Missed Questions</h3>
+                    <p>No missed questions on record yet. Complete a quiz and anything you miss lands here
+                    until a future attempt answers it correctly — the queue IS the recovery tracker.</p>
+                    <button class="btn-secondary" onclick="quiz.closeMissedReview()" style="margin-top:1rem;width:100%;">Close</button>
+                </div>`;
+            return;
+        }
+        let html = `
+            <div class="quiz-results">
+                <h3>🔁 Review Missed Questions</h3>
+                <p>${total} question${total === 1 ? '' : 's'} last answered incorrectly across the course.` +
+                (total > items.length ? ` Showing the ${items.length} most recent.` : '') +
+                ` They leave this list when a future attempt gets them right.</p>`;
+        for (const item of items) {
+            const lesson = (window.course && window.course.findLesson) ? window.course.findLesson(item.lessonId) : null;
+            const quiz = lesson && lesson.quiz;
+            const question = quiz && Array.isArray(quiz.questions) ? quiz.questions[item.qIdx] : null;
+            if (!question) continue; // stale record (bank changed) — skip silently
+            html += `<div style="margin: 1rem 0; padding: 0.75rem; background: var(--surface-light); border-radius: 6px;">`;
+            html += `<p style="font-size: 0.75rem; color: var(--text-muted); margin: 0 0 0.25rem;">${(lesson && lesson.title) || item.lessonId} · concept: ${question.concept || '—'}</p>`;
+            html += `<p style="font-weight:600;">${question.question}</p>`;
+            question.options.forEach((opt, oi) => {
+                let cls = 'quiz-option';
+                let marker = '';
+                if (opt.isCorrect) { cls += ' correct'; marker = ' ✓ correct'; }
+                else if (item.p === oi) { cls += ' incorrect'; marker = ' ✗ your last answer'; }
+                const letter = String.fromCharCode(65 + oi);
+                html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
+            });
+            if (item.p === null) {
+                html += `<p style="color: var(--ai-red); font-size: 0.8rem;">You did not answer this one (skipped or timed out).</p>`;
+            }
+            if (question.explanation) {
+                html += `<p style="color: var(--text-secondary); font-size: 0.85rem; margin-top:0.5rem;"><strong>Explanation:</strong> ${question.explanation}</p>`;
+            }
+            html += `</div>`;
+        }
+        html += `<button class="btn-secondary" onclick="quiz.closeMissedReview()" style="margin-top:1rem;width:100%;">Back</button></div>`;
+        this.quizContainer.innerHTML = html;
+    }
+
+    closeMissedReview() {
+        const last = this._lastScore;
+        if (last && last.quiz && this.quizContainer) {
+            this.quizContainer.innerHTML = this.getResultsHTML(last.score, last.correct, last.incorrect, last.quiz, last.questionOrder.length);
+        } else if (this.quizContainer) {
+            this.quizContainer.innerHTML = '';
+            this.quizContainer.classList.remove('show');
+        }
+    }
+
     getQuizHTML() {
         if (!this.currentQuiz) return '';
 
@@ -549,6 +647,8 @@ class QuizSystem {
         const passed = score >= q.passingScore;
         // totalOverride carries the SAMPLED count (bank may be larger).
         const total = totalOverride || q.questions.length;
+        // Spaced-repetition entry point (Task 10): cross-lesson missed queue.
+        const missedN = this.getMissedCount();
 
         let feedback = '';
         if (score >= 90) {
@@ -583,6 +683,7 @@ class QuizSystem {
                         📋 Review answers
                     </button>
                 </div>
+                ${missedN > 0 ? `<button class="btn-secondary" onclick="quiz.showMissedReview()" style="width:100%; margin-top:0.5rem;" aria-label="Review missed questions across all lessons">🔁 Review missed questions (${missedN})</button>` : ''}
             </div>
         `;
     }
