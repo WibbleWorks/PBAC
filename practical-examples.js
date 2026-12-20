@@ -1251,7 +1251,7 @@ opa build -b ./policies -o bundle.tar.gz   # ship one artifact
         subtitle: "Partial evaluation: decisions compiled to WHERE clauses",
         level: "advanced",
         number: 12,
-        estimatedTime: 70,
+        estimatedTime: 75,
         difficulty: 4,
         prerequisites: ["opa_production"],
 
@@ -1259,7 +1259,7 @@ opa build -b ./policies -o bundle.tar.gz   # ship one artifact
             <div class="lesson-section">
                 <h3>🔽 From Decisions to Filters</h3>
                 <p>Per-row PDP calls don't scale to analytics tables — and the warehouse can't call your sidecar per row. <strong>Partial evaluation</strong> compiles policy + known input into a residual query (e.g. SQL <code>WHERE</code>) the database enforces itself. Unknowns (row fields) stay symbolic; knowns (the requester's attributes) fold into constants. Verified against the OPA filtering docs:</p>
-                ${createCodeBlock(`# Last verified: 2026-09 vs OPA docs /filtering + REST /v1/compile
+                ${createCodeBlock(`# Last verified: 2026-12 vs OPA docs /filtering + REST API reference
 # METADATA
 # scope: package
 # compile:
@@ -1271,10 +1271,13 @@ include if {
     input.employees.department == input.user.department  # unknown == known -> SQL
 }
 
-# POST /v1/compile/filters/include  {"input": {"user": {...director, engineering...}}}
-# Enterprise OPA SQL shape: { "result": { "query": "WHERE employees.department = 'engineering'" } }
-# OSS OPA 1.8 shape:        { "result": {"queries": [...], "support": [...] } }  (Rego AST + translator)
-# The app appends the filter: SELECT name, salary FROM employees $FILTER;`, 'rego', 'Partial eval: knowns fold, unknowns become SQL')}
+# POST /v1/compile/filters/include   {"input": {"user": {...director, engineering...}}}
+#   Accept: application/vnd.opa.sql.postgresql+json   (# also .mysql / .sqlite / .sqlserver)
+#   Accept: application/vnd.opa.ucast.all+json        (# portable AST: .minimal / .linq / .prisma)
+# SQL/UCAST generation is in OSS OPA now (ported from Enterprise OPA; requires OPA >= 1.9.0 —
+# this course pins 1.23.3 in versions.js). The old "OSS returns an AST, Enterprise returns SQL"
+# split no longer describes current releases.
+# The app appends the filter: SELECT name, salary FROM employees $FILTER;`, 'rego', 'Partial eval: knowns fold, unknowns become SQL (dialect chosen by Accept header)')}
             </div>
 
             <div class="lesson-section">
@@ -1283,16 +1286,32 @@ include if {
             </div>
 
             <div class="lesson-section">
-                <h3>🎭 Masking at Compile Time (Enterprise API)</h3>
-                <p>Scope this precisely: on <strong>Enterprise OPA</strong>, the expanded compile API accepts a <code>maskRule</code> and can return SQL-shaped <code>{"result": {"query": "..."}}</code> — columns the policy masks become projections, not just filters. On <strong>OSS OPA 1.8</strong> (pinned in this course), <code>/v1/compile</code> returns <code>{"result": {"queries": [...], "support": ...}}</code> — a Rego AST your translator turns into SQL. Filters decide <em>which rows</em>; masks decide <em>which columns</em> — the Immuta split (Lesson 17) reproduced inside OPA's compiler.</p>
+                <h3>🎭 Masking at Compile Time (mask_rule annotation)</h3>
+                <p>Historical note: masking once required Enterprise OPA — that split is over. SQL (and UCAST/Lucene) generation was <strong>ported into OSS OPA</strong>, and column masking is a first-class, documented part of the same workflow: declare a <code>mask_rule</code> in the package's <code>compile</code> metadata and the compile response carries a mask object alongside the query. Only the <code>replace</code> masking function is supported today:</p>
+                ${createCodeBlock(`# Last verified: 2026-12 vs OPA docs /filtering/column-masks
+# METADATA
+# scope: document
+# compile:
+#   unknowns: ["input.tickets"]
+#   mask_rule: data.filters.masks
+package filters
+
+default include := true
+# Default-deny masking: mask ticket descriptions...
+default masks.tickets.description.replace.value := "<description>"
+# ...unless the user is an admin (empty object = "show value")
+masks.tickets.description.replace.value := {} if {
+  "admin" in data.roles[input.tenant][input.user]
+}`, 'rego', 'Column masking: mask_rule annotation + replace-value masks (OSS-documented)')}
+                <p>Request with <code>Accept: application/vnd.opa.ucast.all+json</code> → <code>{"result": {"query": {...}, "masks": {"tickets": {"description": {"replace": {"value": "..."}}}}}}</code>. Filters decide <em>which rows</em>; masks decide <em>which columns</em> — the Immuta split (Lesson 17) reproduced inside OPA's compiler. Note the empty-object "show value" escape hatch in the default-deny pattern: that hole is itself a policy decision, and it deserves the same review as any permit rule.</p>
             </div>
 
             <div class="lesson-section">
                 <h3>🔍 Critical Review Notes</h3>
                 <ul>
                     <li><strong>Residual queries need review like policies:</strong> a compiled <code>WHERE true</code> (over-permissive unknowns) is a breach in SQL clothing. Log compiled filters, sample them, alert on tautologies (e.g. alert when <code>query LIKE '%WHERE 1=1%' OR query LIKE '%WHERE true%' OR query NOT LIKE '%WHERE%'</code>).</li>
-                    <li><strong>Translators are unsound until reviewed:</strong> OSS <code>/v1/compile</code> returns a Rego AST — your translator turns it into SQL. Never string-concat raw attribute values into SQL (injection); use bound parameters. Review the translator like policy code.</li>
-                    <li><strong>Not every rule compiles:</strong> rules with side effects, iteration over unknowns, or non-relational logic may refuse partial eval. Keep filter-path rules relational and simple; keep the exotic logic on the per-request path. Builtins that commonly break partial-eval: <code>http.send</code>, <code>walk</code> over unknowns, time/date arithmetic on unknowns, custom functions over unknowns — verify against OPA 1.8 filtering docs for your pinned version.</li>
+                    <li><strong>Generated queries are still policy:</strong> OPA now emits SQL dialects directly, but the UCAST path leaves the final translation to your code — unsound until reviewed — and emitted SQL embeds the requester's attributes as literals. Check how your OPA version emits values, never hand-concat attributes into SQL downstream, and review generated filters like policy code (the tautology alert above applies to every dialect).</li>
+                    <li><strong>Not every rule compiles:</strong> rules with side effects, iteration over unknowns, or non-relational logic may refuse partial eval. Keep filter-path rules relational and simple; keep the exotic logic on the per-request path. Builtins that commonly break partial-eval: <code>http.send</code>, <code>walk</code> over unknowns, time/date arithmetic on unknowns, custom functions over unknowns — the fragment page documents the supported subset per target (SQLite/MySQL also drop <code>startswith</code>/<code>endswith</code>/<code>contains</code>: their <code>LIKE</code> is case-insensitive by default and does not match Rego semantics).</li>
                     <li><strong>Freshness still applies:</strong> compiled filters embed the requester's attributes at compile time — recompile per request (or per attribute change), never cache across revocations.</li>
                 </ul>
             </div>
@@ -1346,7 +1365,7 @@ include if {
                 },
                 {
                     id: "q4", type: "multiple-choice",
-                    question: "What does the compile API's maskRule option produce?",
+                    question: "What does the compile metadata's mask_rule annotation produce?",
                     options: [
                         { text: "Column projections (masking) alongside row filters", isCorrect: true },
                         { text: "Faster network speeds", isCorrect: false },
