@@ -248,7 +248,7 @@ class PBACAnimations {
                 },
                 _note: 'Write each tuple with: fga tuple write --store-id $STORE --model-id $MODEL_ID <user> <relation> <object>  (Lesson 9 model: editor => viewer, transitive teams).'
             };
-            hint = 'Reproduce: fga tuple write (each tuple) then fga check --user <user> --relation <rel> --object <obj>.';
+            hint = 'Reproduce: fga tuple write <user> <relation> <object> (each tuple), then fga query check <user> <relation> <object> (positional args; --store-id configures the store).';
         }
         if (!payload) {
             this.announce('No copyable input for this visualizer — scenario simulators (Rego, Cedar, OpenFGA) carry copy buttons.');

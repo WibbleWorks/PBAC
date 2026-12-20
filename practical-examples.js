@@ -1291,15 +1291,16 @@ include if {
             <div class="lesson-section">
                 <h3>🎭 Masking at Compile Time (mask_rule annotation)</h3>
                 <p>Historical note: masking once required Enterprise OPA — that split is over. SQL (and UCAST/Lucene) generation was <strong>ported into OSS OPA</strong>, and column masking is a first-class, documented part of the same workflow: declare a <code>mask_rule</code> in the package's <code>compile</code> metadata and the compile response carries a mask object alongside the query. Only the <code>replace</code> masking function is supported today:</p>
-                ${createCodeBlock(`# Last verified: 2026-12 vs OPA docs /filtering/column-masks
+                ${createCodeBlock(`# Last verified: 2026-12-20 vs OPA docs /filtering/column-masks — compiles under opa check
+package filters
+
 # METADATA
 # scope: document
 # compile:
 #   unknowns: ["input.tickets"]
 #   mask_rule: data.filters.masks
-package filters
-
 default include := true
+
 # Default-deny masking: mask ticket descriptions...
 default masks.tickets.description.replace.value := "<description>"
 # ...unless the user is an admin (empty object = "show value")
@@ -1636,7 +1637,7 @@ export MODEL_ID=$(fga model write --store-id $STORE --file model.fga | grep -o '
 # --model-id is required once a store holds more than one model version;
 # always pass it (copy-paste without it breaks after the second model write)
 fga tuple write --store-id $STORE --model-id $MODEL_ID user:anne editor document:Q3
-fga check --store-id $STORE --model-id $MODEL_ID user:anne viewer document:Q3
+fga query check --store-id $STORE --model-id $MODEL_ID user:anne viewer document:Q3
 # -> {"allowed": true}   (editor => viewer, concentric)`, 'bash', 'OpenFGA lifecycle: store, model, tuples, check')}
             </div>
 
@@ -1866,7 +1867,7 @@ metadata:
             <div class="lesson-section">
                 <h3>🚪 Policy at the Cluster Door (the Rego path: Gatekeeper)</h3>
                 <p>Admission control is authorization for the orchestrator: with a webhook engine, every create/update to the API server passes the engine's webhook before etcd. This lesson keeps Gatekeeper as the worked example — the most established Rego path — but read it as one of three engines (VAP/Kyverno/Gatekeeper decision table below), not the only door. Two objects: a <strong>ConstraintTemplate</strong> (the Rego rule, written once) and <strong>Constraints</strong> (instances with parameters and match scope, written per team). Verified against Gatekeeper docs and library patterns:</p>
-                ${createCodeBlock(`# Last verified: 2026-09 vs Gatekeeper docs (ConstraintTemplate + library)
+                ${createCodeBlock(`# Last verified: 2026-12-20 vs Gatekeeper docs (ConstraintTemplate, Rego v1) — compiles under opa check
 apiVersion: templates.gatekeeper.sh/v1
 kind: ConstraintTemplate
 metadata:
@@ -1882,16 +1883,22 @@ spec:
           type: object
   targets:
     - target: admission.k8s.gatekeeper.sh
-      rego: |
-        package k8sallowedrepos
-        # Library pattern: ALL container lists, or init/ephemeral bypass you
-        all_containers[c] { c := input.review.object.spec.containers[_] }
-        all_containers[c] { c := input.review.object.spec.initContainers[_] }
-        all_containers[c] { c := input.review.object.spec.ephemeralContainers[_] }
-        violation[{"msg": msg}] if {
-          not startswith(all_containers[_].image, "corp-registry.example.com/")
-          msg := sprintf("image %v is not from the allowlisted registry", [all_containers[_].image])
-        }`, 'rego', 'ConstraintTemplate: CRD + all-containers violation (verified pattern)')}
+      code:
+        - engine: Rego
+          source:
+            version: "v1"        # Gatekeeper's legacy targets[].rego field runs Rego v0
+            rego: |
+              package k8sallowedrepos
+              # Library pattern: ALL container lists, or init/ephemeral bypass you
+              all_containers contains c if { c := input.review.object.spec.containers[_] }
+              all_containers contains c if { c := input.review.object.spec.initContainers[_] }
+              all_containers contains c if { c := input.review.object.spec.ephemeralContainers[_] }
+              violation contains {"msg": msg} if {
+                some c in all_containers       # bind the container: a wildcard inside \`not\` is unsafe
+                not startswith(c.image, "corp-registry.example.com/")
+                msg := sprintf("image %v is not from the allowlisted registry", [c.image])
+              }`, 'rego', 'ConstraintTemplate: CRD + all-containers violation (Rego v1 via code[].source.version)')}
+                <p><strong>Rego-version trap (verified on OPA 1.23):</strong> Gatekeeper's old <code>targets[].rego</code> field defaults to <strong>Rego v0</strong>, so a v1 template must use the <code>code</code>/<code>source</code> form with <code>version: "v1"</code> (supported since Gatekeeper 3.19 — this course pins 3.24.0). And a wildcard inside <code>not</code> is unsafe in <em>both</em> dialects: <code>not startswith(all_containers[_].image, …)</code> fails to compile (<code>var _ is unsafe</code>) — bind the container with <code>some c in all_containers</code> first. Run <code>opa check</code> on the extracted <code>rego</code> body before the template reaches the cluster.</p>
                 ${createCodeBlock(`apiVersion: constraints.gatekeeper.sh/v1beta1
 kind: K8sAllowedRepos
 metadata:
@@ -3247,7 +3254,7 @@ opa test ./policies/ -v --coverage   # CI fails on red OR uncovered rules
 cedar validate --schema schema.cedar --policies policies.cedar
 
 # OpenFGA: replay check fixtures against staging (never only playground)
-fga check --store-id $STAGE user:eve viewer document:Q3  # expect false`, 'bash', 'Verification commands per engine (CI-gated)')}
+fga query check --store-id $STAGE user:eve viewer document:Q3  # expect false`, 'bash', 'Verification commands per engine (CI-gated)')}
                 ${createCodeBlock(`# policies/request_test.rego — table-style Rego tests (opa test picks up *_test.rego)
 package policies
 
