@@ -1,6 +1,6 @@
 # Content Model
 
-This document defines the shape of a *lesson* in the Policy-Based Access Control Course. It maps directly to entries under `COURSE_DATA.levels.<level>.lessons.<id>` in `course-data.js` (Lessons 1-5, Foundations) and `practical-examples.js` (Lessons 6-24), and is formalized as JSON Schema in **`docs/lesson.schema.json`**.
+This document defines the shape of a *lesson* in the Policy-Based Access Control Course. It maps directly to entries under `COURSE_DATA.levels.<level>.lessons.<id>` in `course-data.js` (Lessons 1-5, Foundations) and `practical-examples.js` (Lessons 6-26), and is formalized as JSON Schema in **`docs/lesson.schema.json`**.
 
 Framework note: this course reuses the GenAI/Quantum course shell (`index.html` + `styles.css` + `quiz-system.js` + `main.js`) unchanged except branding. Only the curriculum files, the animation engine (`pbac-animations.js`), and the docs differ.
 
@@ -12,7 +12,7 @@ Framework note: this course reuses the GenAI/Quantum course shell (`index.html` 
 | `title` | string | Short display title in the sidebar. |
 | `subtitle` | string | Tagline shown beneath the title. |
 | `level` | enum | `beginner \| intermediate \| advanced \| expert \| research`. Must match the key the lesson is filed under. |
-| `number` | integer | Sequential 1..N across the whole course, no gaps (currently 1..24). |
+| `number` | integer | Sequential 1..N across the whole course, no gaps (currently 1..26). |
 | `estimatedTime` | integer (minutes) | Be honest. Standard lessons 30–90. Capstones are 480 across sessions with M1/M2/M3 milestones (see Lessons 23–24). |
 | `difficulty` | integer 1-5 | 1 = gentle intro, 5 = capstone. Display only. Note: L5 (business case) is intentionally d1 — non-technical synthesis after technical L2–L4, not a dip. |
 | `prerequisites` | string[] | Lesson IDs that must be completed first. Empty = always open. |

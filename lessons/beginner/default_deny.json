@@ -98,7 +98,7 @@
             "isCorrect": false
           }
         ],
-        "explanation": "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 20).",
+        "explanation": "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 22).",
         "difficulty": 2,
         "concept": "Regression Tests"
       },

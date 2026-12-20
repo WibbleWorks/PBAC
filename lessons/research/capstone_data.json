@@ -3,7 +3,7 @@
   "title": "Capstone: Govern the Data Plane",
   "subtitle": "Tag-driven masking + row filters, Immuta-style",
   "level": "research",
-  "number": 24,
+  "number": 26,
   "estimatedTime": 480,
   "difficulty": 5,
   "prerequisites": [
@@ -46,7 +46,7 @@
             "isCorrect": false
           }
         ],
-        "explanation": "Docs-verified specificity rule — your capstone must demonstrate global-mask resolution by tag depth, not just claim it (Lesson 17).",
+        "explanation": "Docs-verified specificity rule — your capstone must demonstrate global-mask resolution by tag depth, not just claim it (Lesson 19).",
         "difficulty": 2,
         "concept": "Global Masking"
       },

@@ -30,7 +30,7 @@
     "number": {
       "type": "integer",
       "minimum": 1,
-      "description": "Sequential lesson number across the whole course (1..24), no gaps."
+      "description": "Sequential lesson number across the whole course (1..N), no gaps."
     },
     "estimatedTime": {
       "type": "integer",

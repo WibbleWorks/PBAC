@@ -1,4 +1,4 @@
-// PBAC Training Course - Policy Languages, Platforms & Capstones (Lessons 6-24)
+// PBAC Training Course - Policy Languages, Platforms & Capstones (Lessons 6-26)
 // =================================================================================
 // Hands-on OPA/Rego, Cedar, OpenFGA, Immuta, and PlainID with production guidance.
 // All vendor examples were critically reviewed against official docs (Sept 2026):
@@ -119,7 +119,7 @@ allow if {
 # Narrow by design: GET only, exact allowlisted paths. A bare
 # path[0] == "public" check would also allow PUT/DELETE under /public/*
 # (including future non-idempotent endpoints) — every carve-out gets
-# its own deny-test (Lesson 20).
+# its own deny-test (Lesson 22).
 allow if {
     input.request.method == "GET"
     input.request.path in [["public", "health"], ["public", "version"]]
@@ -155,7 +155,7 @@ opa eval -i input.json -d request.rego 'data.policies.allow'
                 <h3>⚠️ Beginner Traps</h3>
                 <ul>
                     <li><strong>Undefined ≠ false:</strong> without a default, a typo'd field name silently denies. Good for security, miserable for debugging — add <code>deny_reason</code> helpers (Lesson 11).</li>
-                    <li><strong><code>in</code> needs Rego 1.x / future.keywords import on old OPA:</strong> pin your OPA version in CI (Lesson 20).</li>
+                    <li><strong><code>in</code> needs Rego 1.x / future.keywords import on old OPA:</strong> pin your OPA version in CI (Lesson 22).</li>
                     <li><strong>Input shape is a contract:</strong> document it; the PEP and the policy must agree, or rules silently miss.</li>
                 </ul>
             </div>
@@ -229,7 +229,7 @@ opa eval -i input.json -d request.rego 'data.policies.allow'
                         { text: "By opening the file in a browser", isCorrect: false },
                         { text: "By POSTing {\"input\": {...}} wrapped to opa eval -i", isCorrect: false }
                     ],
-                    explanation: "opa eval is the documented fast loop and the basis of opa test suites in CI (Lesson 20).",
+                    explanation: "opa eval is the documented fast loop and the basis of opa test suites in CI (Lesson 22).",
                     difficulty: 1, concept: "OPA Eval"
                             },
                             {
@@ -959,7 +959,7 @@ namespace AcmeCorp
                 <ul>
                     <li><strong>Why not XACML XML in 2026:</strong> verbosity killed adoption, not the model. New codebases should not start in XACML — but you will inherit it in banks, hospitals, and governments, and this lesson is the decoder ring.</li>
                     <li><strong>Obligations need a PEP that honors them:</strong> an obligation the enforcer ignores is documentation, not control. Verify obligation handling in tests, not just decisions.</li>
-                    <li><strong>firstApplicable is order-sensitive:</strong> same hazard as middleware route tables (Lesson 19) — specific-first, tested overlaps.</li>
+                    <li><strong>firstApplicable is order-sensitive:</strong> same hazard as middleware route tables (Lesson 21) — specific-first, tested overlaps.</li>
                 </ul>
             </div>
             ${renderPolicyLab('Step a door-access request through target scoping, then condition, then combining.')}
@@ -1127,7 +1127,7 @@ opa build -b ./policies -o bundle.tar.gz   # ship one artifact
                 </ul>
             </div>
             ${renderPolicyLab('Compare sidecar vs gateway vs middleware latency and failure posture.')}
-            <div class="lesson-section"><p><strong>Choosing between these?</strong> Lesson 19 is the decision reference — it compares the three patterns on latency, blast radius, and code-change budget. This lesson is the setup; that lesson is the choice.</p></div>
+            <div class="lesson-section"><p><strong>Choosing between these?</strong> Lesson 21 is the decision reference — it compares the three patterns on latency, blast radius, and code-change budget. This lesson is the setup; that lesson is the choice.</p></div>
         `,
 
         concepts: ["Policy Bundles", "Data Injection API", "Decision API Paths", "Decision Logs and Reasons", "Decision Caching"],
@@ -1306,7 +1306,7 @@ default masks.tickets.description.replace.value := "<description>"
 masks.tickets.description.replace.value := {} if {
   "admin" in data.roles[input.tenant][input.user]
 }`, 'rego', 'Column masking: mask_rule annotation + replace-value masks (OSS-documented)')}
-                <p>Request with <code>Accept: application/vnd.opa.ucast.all+json</code> → <code>{"result": {"query": {...}, "masks": {"tickets": {"description": {"replace": {"value": "..."}}}}}}</code>. Filters decide <em>which rows</em>; masks decide <em>which columns</em> — the Immuta split (Lesson 17) reproduced inside OPA's compiler. Note the empty-object "show value" escape hatch in the default-deny pattern: that hole is itself a policy decision, and it deserves the same review as any permit rule.</p>
+                <p>Request with <code>Accept: application/vnd.opa.ucast.all+json</code> → <code>{"result": {"query": {...}, "masks": {"tickets": {"description": {"replace": {"value": "..."}}}}}}</code>. Filters decide <em>which rows</em>; masks decide <em>which columns</em> — the Immuta split (Lesson 19) reproduced inside OPA's compiler. Note the empty-object "show value" escape hatch in the default-deny pattern: that hole is itself a policy decision, and it deserves the same review as any permit rule.</p>
             </div>
 
             <div class="lesson-section">
@@ -1671,7 +1671,7 @@ condition office_hours(ip: string, now: string) {
                 <ul>
                     <li><strong>Subscribe to advisories:</strong> watch GitHub security advisories for every engine in your estate (OPA, Cedar, OpenFGA, Gatekeeper) and treat them like CVEs in your own code — because they are.</li>
                     <li><strong>Pin and bump deliberately:</strong> run the pinned version (this course's versions.js tracks the current release), upgrade on your schedule after testing — never <code>:latest</code>.</li>
-                    <li><strong>Replay the decision corpus on every engine bump:</strong> the decision-diff harness from Lesson 20 is not only for policy changes — run it against the new engine version too. Verdict flips from an engine upgrade need the same one-line justification as policy flips.</li>
+                    <li><strong>Replay the decision corpus on every engine bump:</strong> the decision-diff harness from Lesson 22 is not only for policy changes — run it against the new engine version too. Verdict flips from an engine upgrade need the same one-line justification as policy flips.</li>
                     <li><strong>Test the cache path when advisories mention caching:</strong> exercise a cached check twice with different inputs — that is exactly the shape of the collision bugs above.</li>
                 </ul>
             </div>
@@ -1792,7 +1792,7 @@ condition office_hours(ip: string, now: string) {
                                     { text: "Nothing — engine upgrades never change semantics", isCorrect: false },
                                     { text: "A server restart — restarts clear bad caches", isCorrect: false }
                                 ],
-                                explanation: "The 2026 OpenFGA advisories (cache-key collisions, conditional-tuple caching) flipped verdicts under green test suites. Replay the decision corpus on the new engine version before the bump ships (Lesson 20).",
+                                explanation: "The 2026 OpenFGA advisories (cache-key collisions, conditional-tuple caching) flipped verdicts under green test suites. Replay the decision corpus on the new engine version before the bump ships (Lesson 22).",
                                 difficulty: 2, concept: "Upgrade Decision-Diff"
                             },
                             {
@@ -1818,7 +1818,7 @@ condition office_hours(ip: string, now: string) {
     };
 
     // =========================================================================
-    // LESSON 15: Kubernetes Admission with Gatekeeper
+    // LESSON 15: Kubernetes Authorization End-to-End
     // =========================================================================
     COURSE_DATA.levels.advanced.lessons.k8s_gatekeeper = {
         id: "k8s_gatekeeper",
@@ -2282,14 +2282,386 @@ no_violations if { count(deny_run_as_root) == 0 }
     };
 
     // =========================================================================
-    // LESSON 17: Immuta Data Policies
+    // LESSON 17: Cloud IAM I — AWS Authorization (M1, Dec 2026 remediation)
+    // =========================================================================
+    COURSE_DATA.levels.advanced.lessons.cloud_iam_aws = {
+        id: "cloud_iam_aws",
+        title: "Cloud IAM I: AWS Authorization",
+        subtitle: "Policy types, evaluation logic, tag-based ABAC, and the least-privilege loop",
+        level: "advanced",
+        number: 17,
+        estimatedTime: 60,
+        difficulty: 3,
+        prerequisites: ["pbac_business_case"],
+
+        content: `
+            <div class="lesson-section">
+                <h3>🏛️ The Plane You Already Run</h3>
+                <p>Most estates' first authorization system is not OPA or Cedar — it is cloud IAM. It is genuinely policy-based (versioned JSON documents, reviewable in Git, scoped per team), and for many organizations it is the <em>only</em> authorization layer that exists. This lesson pair teaches it as the baseline it is: what AWS/GCP/Azure IAM do well, where their models stop short of PBAC as this course defines it (synthesis in Lesson 18), and the hybrid pattern that uses both.</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🧩 Five Policy Types, One Evaluation Logic</h3>
+                <p>AWS authorization composes five policy types into one effective-permissions verdict. The evaluation logic is AWS-internal — you cannot run it as code — but its shape is learnable, and getting it wrong is how "I allowed it" meetings happen:</p>
+                ${createCodeBlock(`# Last verified: 2026-12 vs AWS IAM docs (policy evaluation logic) + S3 ABAC patterns
+# Effective permissions — order of authority:
+#   1. explicit Deny ANYWHERE (identity, resource, SCP, boundary, session) -> wins, period
+#   2. SCP: the org ceiling — what no account/role in the OU can ever exceed
+#   3. permission boundary: a single identity's individual ceiling (delegation control)
+#   4. Allow: at least one Allow across identity + resource policies must exist
+#   5. nothing matches -> implicit deny (default-deny — like every layer in this course)
+#
+# Tag-based ABAC — one policy covers every project (the Lesson 2 role-explosion fix):
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "OwnProjectOnly",
+    "Effect": "Allow",
+    "Action": ["s3:GetObject"],
+    "Resource": "arn:aws:s3:::proj-*",
+    "Condition": { "StringEquals": { "aws:ResourceTag/project": "\${aws:PrincipalTag/project}" } }
+  }]
+}
+# aws:PrincipalTag/project (caller) must equal aws:ResourceTag/project (bucket).
+# 40 projects, one policy — access is COMPUTED from tags, not enumerated in roles.`, 'json', 'AWS effective permissions: deny-wins, allow-required, tags compute')
+                }
+                <p>The vocabulary: <strong>identity-based policies</strong> (attached to users/roles), <strong>resource-based policies</strong> (attached to resources — S3 bucket policies, KMS key policies; they can grant across accounts), <strong>SCPs</strong> (Organizations guardrails), <strong>permission boundaries</strong> (per-identity max), and <strong>tag conditions</strong> (ABAC). An S3 bucket policy + an identity policy must BOTH allow for cross-account access — each side alone is half a verdict.</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🔬 The Least-Privilege Loop (Access Analyzer)</h3>
+                <p>Lesson 5 said least privilege is a process, not a launch state. AWS productized the process: <strong>IAM Access Analyzer</strong> unused-access findings show per-action last-used timestamps, external-access findings flag grants reachable from outside your account, and the policy simulator answers "what would this identity be allowed?" as a snapshot.</p>
+                ${createCodeBlock(`# Last verified: 2026-12 vs AWS docs — IAM Access Analyzer (console flow; CLI shapes change — verify)
+# Console: IAM -> Access Analyzer -> Unused access -> per-role, per-action last-accessed.
+# The L5 review loop, productized:
+#   1. List unused-access findings for a role (action untouched for N days)
+#   2. Prune to the used set (Access Analyzer can draft a policy from recent activity)
+#   3. Re-justify exceptions with owner + expiry (the L24/L26 time-boxed pattern)
+#   4. Repeat quarterly — decayed grants are breach surface with zero business value
+# NOTE: the simulator is a snapshot tool, NOT a testable decision API — the PBAC gap
+# this course keeps pointing at (synthesis: Lesson 18).`, 'bash', 'Unused-access findings: the least-privilege process, productized')}
+            </div>
+
+            <div class="lesson-section">
+                <h3>⚠️ Critical Review Notes</h3>
+                <ul>
+                    <li><strong>Deny-wins is the one rule that cannot be misread:</strong> an explicit Deny at ANY layer beats every Allow. When a verdict surprises you, walk the five layers top-down — the deny is almost always somewhere you forgot (usually an SCP or a boundary).</li>
+                    <li><strong>Resource policies are the cross-account door:</strong> a bucket policy can grant access to identities in OTHER accounts. That is a feature (legit partner access) and a classic external-exposure finding — Access Analyzer's external-access view exists for exactly this.</li>
+                    <li><strong>Tags are policy, so tags need stewardship:</strong> ABAC-via-tags computes access from <code>project</code> tags — a mis-tagged bucket silently mis-grants. Tag hygiene is now an authorization invariant; who owns tagging, and what denies on missing tags?</li>
+                    <li><strong>What cloud IAM does well:</strong> org-wide guardrails (SCPs) you cannot talk your way out of, mature call audit (CloudTrail), zero PDP fleet to operate. What it does not do: a decision API you control, tests-as-code over decisions, portable policy. Lesson 18 turns that into the hybrid pattern.</li>
+                </ul>
+            </div>
+            ${renderPolicyLab('Run the default-deny scenarios — AWS effective permissions is the same deny-wins/allow-required logic.')}
+        `,
+
+        concepts: ["Cloud IAM Policy Types", "Policy Evaluation Logic", "ABAC via Tags", "IAM Access Analyzer", "Least-Privilege Loop"],
+
+        quiz: {
+            id: "cloud_iam_aws_quiz",
+            title: "AWS Authorization Quiz",
+            passingScore: 60,
+            sampleSize: 5,
+            timeLimit: 420,
+            questions: [
+                {
+                    id: "q1", type: "multiple-choice",
+                    question: "Identity policy allows s3:GetObject, the bucket policy allows it, an SCP explicitly denies s3:GetObject on that bucket, and the permission boundary allows everything. Verdict?",
+                    options: [
+                        { text: "DENY — an explicit deny at any layer beats every allow", isCorrect: true },
+                        { text: "ALLOW — two allows outweigh one deny", isCorrect: false },
+                        { text: "ALLOW — the identity policy is most specific", isCorrect: false },
+                        { text: "ERROR — conflicting policies halt evaluation", isCorrect: false }
+                    ],
+                    explanation: "Deny-wins is unconditional in AWS's evaluation logic. Surprising verdicts almost always trace to a deny layer you forgot — SCPs and boundaries first.",
+                    difficulty: 2, concept: "Policy Evaluation Logic"
+                },
+                {
+                    id: "q2", type: "multiple-choice",
+                    question: "A brand-new action matches no policy anywhere (no allow, no deny). What happens?",
+                    options: [
+                        { text: "Implicit deny — cloud IAM is default-deny; access needs an explicit allow somewhere", isCorrect: true },
+                        { text: "Allow until someone complains", isCorrect: false },
+                        { text: "Allow — S3 defaults to public for new objects", isCorrect: false },
+                        { text: "The API returns 500", isCorrect: false }
+                    ],
+                    explanation: "Same posture as every layer in this course: unmatched means denied. New resources are closed on arrival, opened deliberately.",
+                    difficulty: 1, concept: "Policy Evaluation Logic"
+                },
+                {
+                    id: "q3", type: "multiple-choice",
+                    question: "Which policy type is attached to the RESOURCE (not the identity) and can grant access across accounts?",
+                    options: [
+                        { text: "Resource-based policy — e.g. an S3 bucket policy or KMS key policy", isCorrect: true },
+                        { text: "Identity-based policy", isCorrect: false },
+                        { text: "SCP", isCorrect: false },
+                        { text: "Permission boundary", isCorrect: false }
+                    ],
+                    explanation: "Resource policies live on the resource and can name principals in other accounts — legit partner access, and a classic external-exposure finding when mis-scoped.",
+                    difficulty: 2, concept: "Cloud IAM Policy Types"
+                },
+                {
+                    id: "q4", type: "multiple-choice",
+                    question: "40 projects each need per-project S3 read access. How does ABAC-via-tags avoid 40 roles/policies?",
+                    options: [
+                        { text: "One policy whose condition matches aws:PrincipalTag/project to aws:ResourceTag/project — access computed from tags", isCorrect: true },
+                        { text: "One role per project, generated monthly", isCorrect: false },
+                        { text: "A wildcard Allow on all buckets", isCorrect: false },
+                        { text: "Tags cannot scope S3 access", isCorrect: false }
+                    ],
+                    explanation: "The Lesson 2 role-explosion fix: attributes compute what roles enumerate. Caveat from the notes — mis-tagged resources mis-grant, so tag hygiene is an authorization invariant.",
+                    difficulty: 2, concept: "ABAC via Tags"
+                },
+                {
+                    id: "q5", type: "multiple-choice",
+                    question: "An IAM Access Analyzer unused-access finding reports an action last used 214 days ago. What is it?",
+                    options: [
+                        { text: "A least-privilege candidate — evidence the grant has decayed; prune or re-justify with owner + expiry", isCorrect: true },
+                        { text: "A security incident requiring rotation", isCorrect: false },
+                        { text: "A bug — Access Analyzer cannot know usage", isCorrect: false },
+                        { text: "Proof the action is critical", isCorrect: false }
+                    ],
+                    explanation: "Unused access is the L5 review loop productized: grants decay toward usage, and findings tell you which ones decayed. Prune or re-justify — never ignore.",
+                    difficulty: 1, concept: "IAM Access Analyzer"
+                },
+                {
+                    id: "q6", type: "multiple-choice",
+                    question: "Post-migration, a deploy role's permissions are 40% unused. Correct response?",
+                    options: [
+                        { text: "Shrink the role to the used set (Access Analyzer can draft from recent activity); re-justify exceptions with owner + expiry", isCorrect: true },
+                        { text: "Keep everything — removal feels risky", isCorrect: false },
+                        { text: "Convert the role to admin for simplicity", isCorrect: false },
+                        { text: "Wait for the next audit cycle", isCorrect: false }
+                    ],
+                    explanation: "Least privilege is a process: unused grants are breach surface with zero business value. The L24/L26 time-boxed-exception pattern applies to anything kept.",
+                    difficulty: 2, concept: "Least-Privilege Loop"
+                },
+                {
+                    id: "q7", type: "multiple-choice",
+                    question: "SCPs vs permission boundaries — what is the actual difference?",
+                    options: [
+                        { text: "SCPs ceiling every identity in the org's OUs; boundaries ceiling one identity (delegation control)", isCorrect: true },
+                        { text: "They are the same feature with different names", isCorrect: false },
+                        { text: "Boundaries apply org-wide; SCPs apply per user", isCorrect: false },
+                        { text: "SCPs allow, boundaries deny", isCorrect: false }
+                    ],
+                    explanation: "Both are ceilings, not grants — the difference is scope: SCPs for the organization, boundaries for an individual identity (classically, to let teams delegate safely).",
+                    difficulty: 3, concept: "Cloud IAM Policy Types"
+                },
+                {
+                    id: "q8", type: "multiple-choice",
+                    question: "Why can't you unit-test AWS policy evaluation as code the way you test Rego/Cedar?",
+                    options: [
+                        { text: "The evaluation logic is provider-internal — simulators are snapshots, not a testable decision API; test YOUR decision layer instead", isCorrect: true },
+                        { text: "You can — AWS provides opa test for IAM policies", isCorrect: false },
+                        { text: "You can't because JSON cannot be tested", isCorrect: false },
+                        { text: "You can't because policies are not versioned", isCorrect: false }
+                    ],
+                    explanation: "This is the PBAC gap in one sentence: no decision API you control, no tests-as-code loop over decisions. Lesson 18 shows the hybrid that keeps cloud IAM's guardrails and adds a testable PDP.",
+                    difficulty: 2, concept: "Policy Evaluation Logic"
+                }
+            ]
+        },
+        animation: {
+            type: "default-deny-sim",
+            title: "Effective Permissions: Deny Wins, Allow Required",
+            description: "The same deny-wins/allow-required logic AWS composes across five policy layers",
+            controls: ["setDenyScenario", "toggleDenyRules"]
+        }
+    };
+
+    // =========================================================================
+    // LESSON 18: Cloud IAM II — GCP, Azure, and the PBAC Gap (M1, Dec 2026 remediation)
+    // =========================================================================
+    COURSE_DATA.levels.advanced.lessons.cloud_iam_gcp_azure = {
+        id: "cloud_iam_gcp_azure",
+        title: "Cloud IAM II: GCP, Azure & the PBAC Gap",
+        subtitle: "Roles + CEL conditions, RBAC scopes, and the hybrid pattern that works",
+        level: "advanced",
+        number: 18,
+        estimatedTime: 60,
+        difficulty: 3,
+        prerequisites: ["cloud_iam_aws"],
+
+        content: `
+            <div class="lesson-section">
+                <h3>☁️ GCP: Roles + CEL Conditions</h3>
+                <p>Google Cloud IAM has three role tiers — <strong>primitive</strong> (Owner/Editor/Viewer), <strong>predefined</strong> (per-product, e.g. <code>roles/storage.objectViewer</code>), and <strong>custom</strong> — and custom roles are <em>missing-permissions deltas</em>: you list what the closest predefined role lacks, not the whole permission set. The distinctive feature is <strong>conditions</strong>: a CEL expression attached to a binding decides <em>when</em> the grant applies — time-boxed grants, resource-scoped grants, ABAC at fleet scale. It is the same CEL language family as Kubernetes ValidatingAdmissionPolicy (Lesson 15) — the convergence this course keeps pointing at.</p>
+                ${createCodeBlock(`# Last verified: 2026-12 vs Google Cloud IAM docs — shape-illustrative, verify flags
+# 1) Custom role = the MISSING-permissions delta over a base role (not a full list):
+name: projects/my-project/roles/deployerPlus
+includedPermissions:
+  - run.deployments.create        # what Editor lacks — that delta IS the role
+# 2) A condition attaches CEL to a binding — the grant applies only when it holds:
+#    bindings:
+#      - address: { permissions: [run.deployments.create] }
+#        condition:
+#          title: time-boxed-migration
+#          expression: request.time < timestamp('2027-01-01T00:00:00Z')
+#    Documented GCP condition patterns: time-boxing (request.time < timestamp(...)),
+#    resource matching (request.resource.type == '...'). Same CEL as K8s VAP (L15).`, 'yaml', 'GCP: custom roles are deltas; conditions are CEL on bindings')}
+            </div>
+
+            <div class="lesson-section">
+                <h3>🟦 Azure: RBAC, and the Control-Plane Split</h3>
+                <p>Azure authorization splits across control planes, which confuses everyone at first:</p>
+                <ul>
+                    <li><strong>Azure RBAC</strong> = role <em>definitions</em> (what permissions exist) + role <em>assignments</em> (which principal gets which role at which <strong>scope</strong> — subscription, resource group, or resource). Scopes inherit downward: an assignment at the subscription level reaches every resource beneath it.</li>
+                    <li><strong>Conditional Access</strong> is a sign-in control plane (MFA, device, location gates at authentication time) — it is NOT per-API-call authorization. Do not let a slide deck conflate them: CA decides whether the session starts; RBAC decides what the session may do.</li>
+                    <li><strong>Entra ID</strong> is the identity foundation underneath (and the surface where agent identities now land — Lesson 24).</li>
+                </ul>
+            </div>
+
+            <div class="lesson-section">
+                <h3>⚖️ Why Cloud IAM Is Not PBAC (The Synthesis)</h3>
+                <table>
+                    <thead><tr><th></th><th>Cloud IAM (AWS/GCP/Azure)</th><th>PBAC (this course)</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>Decision API</strong></td><td>None you control — simulators are snapshots, not runtime queries</td><td>PDP answers (subject, action, resource, context) at request time</td></tr>
+                        <tr><td><strong>Testability</strong></td><td>Evaluation logic is provider-internal; no tests-as-code loop over decisions</td><td>Versioned policy + opa test / Cedar corpus / decision-diffs</td></tr>
+                        <tr><td><strong>Portability</strong></td><td>Per-cloud JSON dialects; zero cross-cloud reuse</td><td>Rego/Cedar/OpenFGA models port — the exit Lesson 5 prices</td></tr>
+                        <tr><td><strong>Audit</strong></td><td>Call logs (what happened — CloudTrail, Cloud Audit Logs)</td><td>Decision logs + reasons (why allowed — Lesson 4)</td></tr>
+                        <tr><td><strong>Guardrails</strong></td><td>Strong and real: SCPs, boundaries, org policies</td><td>Your bundle pipeline; enforcement topology is your design</td></tr>
+                    </tbody>
+                </table>
+                <p>None of this means "cloud IAM is bad." It means cloud IAM answers a different question than a PDP: it answers <em>what may this cloud identity do to cloud resources</em>, enforced by the provider. It does not answer <em>may this subject do this action on this object given context</em> as a testable, queryable contract your services own.</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🔗 The Hybrid Pattern That Works</h3>
+                <ul>
+                    <li><strong>PDP layer owns business rules:</strong> tenant/team/ownership rules live in Rego/Cedar/OpenFGA — versioned, deny-tested, decision-diffed. They change weekly; they deserve the test harness.</li>
+                    <li><strong>Cloud IAM owns the org floor:</strong> SCPs/boundaries ceiling destructive actions org-wide — grants your PDP bugs cannot talk their way out of, because the provider enforces them independently of your decision path.</li>
+                    <li><strong>Neither replaces the other:</strong> a PDP bug does not open the SCP floor; an SCP ceiling does not leak tenant data. Defense in depth with each layer owning the invariants it can actually test.</li>
+                    <li><strong>Portability dividend:</strong> business rules in open languages survive a cloud migration; the IAM floor gets re-expressed per provider (SCPs on AWS, organization policies on GCP) — that re-expression is planned work, not an incident.</li>
+                </ul>
+            </div>
+            ${renderPolicyLab('Compare the decision models — cloud IAM vs PDP vs relationship graphs answer different questions.')}
+        `,
+
+        concepts: ["GCP Roles and CEL Conditions", "Azure RBAC", "Cloud IAM vs PBAC", "Hybrid Enforcement", "Provider Portability"],
+
+        quiz: {
+            id: "cloud_iam_gcp_azure_quiz",
+            title: "GCP/Azure & the PBAC Gap Quiz",
+            passingScore: 60,
+            sampleSize: 5,
+            timeLimit: 420,
+            questions: [
+                {
+                    id: "q1", type: "multiple-choice",
+                    question: "What are GCP IAM conditions?",
+                    options: [
+                        { text: "CEL expressions attached to a binding — the grant applies only when the expression holds (time-boxed, resource-scoped)", isCorrect: true },
+                        { text: "Comments documenting why a role exists", isCorrect: false },
+                        { text: "Azure-only feature with a similar name", isCorrect: false },
+                        { text: "Conditions that convert roles to policies", isCorrect: false }
+                    ],
+                    explanation: "Conditions are ABAC at fleet scale, expressed in the same CEL family as Kubernetes VAP (Lesson 15). Time-boxed grants are the documented pattern — exceptions with expiry, native.",
+                    difficulty: 2, concept: "GCP Roles and CEL Conditions"
+                },
+                {
+                    id: "q2", type: "multiple-choice",
+                    question: "A GCP custom role must list what?",
+                    options: [
+                        { text: "The MISSING permissions — the delta over the closest predefined role, not the full permission set", isCorrect: true },
+                        { text: "Every permission the role grants, exhaustively", isCorrect: false },
+                        { text: "The users assigned to it", isCorrect: false },
+                        { text: "A CEL condition per permission", isCorrect: false }
+                    ],
+                    explanation: "Custom roles are deltas: list what Editor/Viewer lacks and the role is complete. Listing everything re-invents a predefined role and drifts from it.",
+                    difficulty: 1, concept: "GCP Roles and CEL Conditions"
+                },
+                {
+                    id: "q3", type: "multiple-choice",
+                    question: "An Azure RBAC assignment consists of what three parts?",
+                    options: [
+                        { text: "A role definition (permissions) + a principal + a scope (subscription/resource group/resource, inheriting downward)", isCorrect: true },
+                        { text: "A username, a password, and an MFA token", isCorrect: false },
+                        { text: "An SCP, a boundary, and a tag condition", isCorrect: false },
+                        { text: "A role definition and a CEL expression only", isCorrect: false }
+                    ],
+                    explanation: "Definition + principal + scope. Scope inheritance is the footgun and the feature: a broad assignment silently reaches every resource beneath it.",
+                    difficulty: 2, concept: "Azure RBAC"
+                },
+                {
+                    id: "q4", type: "multiple-choice",
+                    question: "Core reason cloud IAM is not PBAC as this course defines it?",
+                    options: [
+                        { text: "No decision API you control and provider-internal evaluation — decisions are not a versioned, testable contract your services own", isCorrect: true },
+                        { text: "Cloud IAM cannot express any conditions", isCorrect: false },
+                        { text: "Cloud IAM policies are not stored as files", isCorrect: false },
+                        { text: "There is no such thing — they are identical", isCorrect: false }
+                    ],
+                    explanation: "Simulators are snapshots, evaluation is provider-internal, dialects do not port. The gap is the decision contract — not the existence of policies.",
+                    difficulty: 3, concept: "Cloud IAM vs PBAC"
+                },
+                {
+                    id: "q5", type: "multiple-choice",
+                    question: "Team rules in Cedar/OPA; destructive-action ceiling in SCPs. Who owns which invariant?",
+                    options: [
+                        { text: "Testable business rules in the PDP layer (versioned, deny-tested); the org-wide floor in SCPs (provider-enforced, PDP-bug-proof) — defense in depth", isCorrect: true },
+                        { text: "SCPs should hold business rules too — one place is better", isCorrect: false },
+                        { text: "The PDP replaces SCPs entirely", isCorrect: false },
+                        { text: "SCPs replace the PDP for everything", isCorrect: false }
+                    ],
+                    explanation: "Each layer owns what it can actually test: business rules churn weekly and deserve the harness; the floor must survive your bugs. Neither layer's job is the other's.",
+                    difficulty: 3, concept: "Hybrid Enforcement"
+                },
+                {
+                    id: "q6", type: "multiple-choice",
+                    question: "Your authorization logic lives in AWS IAM JSON. You migrate to GCP. What happens to it?",
+                    options: [
+                        { text: "Nothing ports by default — dialects and role models differ; open policy languages (Rego/Cedar) are the portable layer (Lesson 5's exit rule)", isCorrect: true },
+                        { text: "It ports automatically — cloud IAM is standardized", isCorrect: false },
+                        { text: "It ports after a conversion tool run", isCorrect: false },
+                        { text: "GCP does not support policies", isCorrect: false }
+                    ],
+                    explanation: "\"Managed buys speed, self-hosted buys control, open languages buy exits\" — this is the exit rule from Lesson 5, now with a migration horror story attached.",
+                    difficulty: 2, concept: "Provider Portability"
+                },
+                {
+                    id: "q7", type: "multiple-choice",
+                    question: "CloudTrail records API calls. What does a PDP decision log add that call logs lack?",
+                    options: [
+                        { text: "The WHY — which policy/condition determined the verdict, at decision time (Lesson 4's reasons, not just booleans)", isCorrect: true },
+                        { text: "Nothing — call logs are strictly better", isCorrect: false },
+                        { text: "The response payloads", isCorrect: false },
+                        { text: "Faster queries", isCorrect: false }
+                    ],
+                    explanation: "Call logs show what happened; decision logs show why it was allowed. Auditors and 3am-on-call both need the reason, not just the verdict.",
+                    difficulty: 2, concept: "Cloud IAM vs PBAC"
+                },
+                {
+                    id: "q8", type: "multiple-choice",
+                    question: "A new tenant-isolation rule must hold across all clouds. Where does it live first?",
+                    options: [
+                        { text: "In the testable policy layer (OPA/Cedar) with deny-tests — cloud IAM enforces floors, but tenant rules are business logic", isCorrect: true },
+                        { text: "In each cloud's IAM JSON, written by hand per provider", isCorrect: false },
+                        { text: "In application if-statements, one per service", isCorrect: false },
+                        { text: "Nowhere — tenant rules cannot be centralized", isCorrect: false }
+                    ],
+                    explanation: "Business rules belong where they are tested once and enforced everywhere: the PDP layer. Per-cloud IAM re-expression is floor work, planned — not where invariants live.",
+                    difficulty: 1, concept: "Hybrid Enforcement"
+                }
+            ]
+        },
+        animation: {
+            type: "rbac-abac-compare",
+            title: "Primitive vs Custom Roles + CEL",
+            description: "Compare how each model decides — and where cloud IAM stops short of a PDP",
+            controls: ["setCompareMode"]
+        }
+    };
+
+    // =========================================================================
+    // LESSON 19: Immuta Data Policies
     // =========================================================================
     COURSE_DATA.levels.advanced.lessons.immuta_policies = {
         id: "immuta_policies",
         title: "Immuta Data Policies",
         subtitle: "Subscription, masking, and row rules by tag",
         level: "advanced",
-        number: 17,
+        number: 19,
         estimatedTime: 75,
         difficulty: 3,
         prerequisites: ["conftest_ci"],
@@ -2485,14 +2857,14 @@ actions:
     };
 
     // =========================================================================
-    // LESSON 18: PlainID Enterprise Policies
+    // LESSON 20: PlainID Enterprise Policies
     // =========================================================================
     COURSE_DATA.levels.advanced.lessons.plainid_policies = {
         id: "plainid_policies",
         title: "PlainID Enterprise Policies",
         subtitle: "WHO/WHAT/WHEN, structured Rego, PDP APIs",
         level: "advanced",
-        number: 18,
+        number: 20,
         estimatedTime: 75,
         difficulty: 4,
         prerequisites: ["conftest_ci"],
@@ -2561,12 +2933,12 @@ condition_request(requestParams, identity) if {
                 <h3>🔒 Lock-in / Bill / Exit (Read Before You Commit)</h3>
                 <ul>
                     <li><strong>Lock-in (documented):</strong> Scopes, entityTypeIds, asset templates, and wizard-authored policies live in the PlainID control plane; enforcement couples to PDP tenancy/region. Rego-export exists for structured policies, but wizard-only artifacts do not round-trip as code.</li>
-                    <li><strong>Bill (estimate — confirm current pricing):</strong> per-decision PDP volume plus caching strategy; PDP-per-tool-call agent patterns (Lesson 22) multiply call counts — budget latency AND invoice together, with fail-closed availability design.</li>
+                    <li><strong>Bill (estimate — confirm current pricing):</strong> per-decision PDP volume plus caching strategy; PDP-per-tool-call agent patterns (Lesson 24) multiply call counts — budget latency AND invoice together, with fail-closed availability design.</li>
                     <li><strong>Exit (documented pattern):</strong> exported structured Rego + attribute feeds port to embedded OPA/Cedar with a rewrite of matchers/mappers; SaaS-native policies rewrite to vendor RLS/masking. Keep identity-attribute pipelines vendor-neutral from day one.</li>
                 </ul>
             </div>
             ${renderPolicyLab('Step the Sara support-analyst request through WHO → WHAT → WHEN.')}
-            <div class="lesson-section"><p><strong>Sequencing note:</strong> Immuta → PlainID ordering here is convenience, not dependency — this lesson stands alone without Lesson 17.</p></div>
+            <div class="lesson-section"><p><strong>Sequencing note:</strong> Immuta → PlainID ordering here is convenience, not dependency — this lesson stands alone without Lesson 19.</p></div>
         `,
 
         concepts: ["WHO WHAT WHEN", "MFA Conditions", "Policy Resolution", "Multi-Identity AND Semantics", "Generated-Policy Verification"],
@@ -2635,7 +3007,7 @@ condition_request(requestParams, identity) if {
                         { text: "Only a spell-check", isCorrect: false },
                         { text: "Delete all existing policies first", isCorrect: false }
                     ],
-                    explanation: "Authoring convenience changes who writes, not what ships. Generated policy is untrusted input until verified (Lesson 20).",
+                    explanation: "Authoring convenience changes who writes, not what ships. Generated policy is untrusted input until verified (Lesson 22).",
                     difficulty: 1, concept: "Generated-Policy Verification"
                             },
                             {
@@ -2685,14 +3057,14 @@ condition_request(requestParams, identity) if {
     };
 
     // =========================================================================
-    // LESSON 19: Enforcement Architecture
+    // LESSON 21: Enforcement Architecture
     // =========================================================================
     COURSE_DATA.levels.expert.lessons.architecture_patterns = {
         id: "architecture_patterns",
         title: "Enforcement Architecture",
         subtitle: "Sidecar, gateway, middleware — latency and failure budgets",
         level: "expert",
-        number: 19,
+        number: 21,
         estimatedTime: 70,
         difficulty: 4,
         prerequisites: ["plainid_policies"],
@@ -2840,14 +3212,14 @@ condition_request(requestParams, identity) if {
     };
 
     // =========================================================================
-    // LESSON 20: Testing and Verification
+    // LESSON 22: Testing and Verification
     // =========================================================================
     COURSE_DATA.levels.expert.lessons.testing_verification = {
         id: "testing_verification",
         title: "Testing and Verification",
         subtitle: "opa test, schema validation, CI gates, reviews",
         level: "expert",
-        number: 20,
+        number: 22,
         estimatedTime: 75,
         difficulty: 4,
         prerequisites: ["architecture_patterns"],
@@ -3036,14 +3408,14 @@ test_admin_full_access if {
     };
 
     // =========================================================================
-    // LESSON 21: Migration from RBAC
+    // LESSON 23: Migration from RBAC
     // =========================================================================
     COURSE_DATA.levels.expert.lessons.migration_rbac_pbac = {
         id: "migration_rbac_pbac",
         title: "Migrating RBAC to PBAC",
         subtitle: "Strangler pattern for brownfield estates",
         level: "expert",
-        number: 21,
+        number: 23,
         estimatedTime: 60,
         difficulty: 4,
         prerequisites: ["testing_verification"],
@@ -3196,14 +3568,14 @@ test_admin_full_access if {
     };
 
     // =========================================================================
-    // LESSON 22: AI-Agent Authorization (PlainID LangChain pattern)
+    // LESSON 24: AI-Agent Authorization (PlainID LangChain pattern)
     // =========================================================================
     COURSE_DATA.levels.research.lessons.ai_agents_authz = {
         id: "ai_agents_authz",
         title: "Authorizing AI Agents",
         subtitle: "Guardrails at prompt, retrieval, and response",
         level: "research",
-        number: 22,
+        number: 24,
         estimatedTime: 90,
         difficulty: 4,
         prerequisites: ["migration_rbac_pbac"],
@@ -3417,14 +3789,14 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
     };
 
     // =========================================================================
-    // LESSON 23: Capstone — API Authorization Build
+    // LESSON 25: Capstone — API Authorization Build
     // =========================================================================
     COURSE_DATA.levels.research.lessons.capstone_api = {
         id: "capstone_api",
         title: "Capstone: Secure an API Estate",
         subtitle: "OPA + Cedar + OpenFGA, tested and measured",
         level: "research",
-        number: 23,
+        number: 25,
         estimatedTime: 480,
         difficulty: 5,
         prerequisites: ["testing_verification", "openfga_production", "cedar_production"],
@@ -3442,7 +3814,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                     <li>Rego bundle: default-deny, team/tenant rules, public carve-out; <code>opa test</code> green incl. cross-tenant deny + stranger deny + property tests.</li>
                     <li>Cedar: schema + permit/forbid set validating clean; owner/MFA/private semantics demonstrated.</li>
                     <li>OpenFGA: model with concentric viewer←editor + team indirection; tuple lifecycle (share/revoke) scripted; list-objects powering one listing endpoint.</li>
-                    <li>Enforcement: one pattern from Lesson 19 running (sidecar/gateway/middleware) with fail-closed timeout config shown.</li>
+                    <li>Enforcement: one pattern from Lesson 21 running (sidecar/gateway/middleware) with fail-closed timeout config shown.</li>
                     <li>Evidence: decision-diff of one intentional rule change + p50/p99 PDP latency numbers + rollback + comms runbook.</li>
                     <li>Inference-risk note: one paragraph on what your controls do NOT stop (e.g. authorized-but-sensitive aggregation, allowed-tool composition) and what compensates.</li>
                 </ul>
@@ -3521,7 +3893,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                         { text: "Remove the tenant check", isCorrect: false },
                         { text: "Cache one ALLOW for everyone", isCorrect: false }
                     ],
-                    explanation: "Latency fixes preserve the invariant: locality/caching keyed on the full decision inputs (Lessons 11, 19).",
+                    explanation: "Latency fixes preserve the invariant: locality/caching keyed on the full decision inputs (Lessons 11, 21).",
                     difficulty: 2, concept: "Latency Measurement"
                 },
                 {
@@ -3533,7 +3905,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                         { text: "The animation colors", isCorrect: false },
                         { text: "Longer timeouts", isCorrect: false }
                     ],
-                    explanation: "The Lesson 20 gates exist for exactly this: stranger-deny tests plus flip-previews on every policy PR.",
+                    explanation: "The Lesson 22 gates exist for exactly this: stranger-deny tests plus flip-previews on every policy PR.",
                     difficulty: 1, concept: "Decision Diffs"
                             },
                             {
@@ -3583,14 +3955,14 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
     };
 
     // =========================================================================
-    // LESSON 24: Capstone — Data-Layer Policy Build
+    // LESSON 26: Capstone — Data-Layer Policy Build
     // =========================================================================
     COURSE_DATA.levels.research.lessons.capstone_data = {
         id: "capstone_data",
         title: "Capstone: Govern the Data Plane",
         subtitle: "Tag-driven masking + row filters, Immuta-style",
         level: "research",
-        number: 24,
+        number: 26,
         estimatedTime: 480,
         difficulty: 5,
         prerequisites: ["immuta_policies", "testing_verification"],
@@ -3651,7 +4023,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                         { text: "Neither — they cancel out", isCorrect: false },
                         { text: "A random one", isCorrect: false }
                     ],
-                    explanation: "Docs-verified specificity rule — your capstone must demonstrate global-mask resolution by tag depth, not just claim it (Lesson 17).",
+                    explanation: "Docs-verified specificity rule — your capstone must demonstrate global-mask resolution by tag depth, not just claim it (Lesson 19).",
                     difficulty: 2, concept: "Global Masking"
                 },
                 {
@@ -3762,10 +4134,10 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
     console.log('📚 Course Structure:');
     console.log('   Level 1 (Foundations): AuthZ intro + models + anatomy + default-deny + business case (5 lessons)');
     console.log('   Level 2 (Languages): Rego foundations + Rego API + Cedar + OpenFGA + XACML/ALFA (5 lessons)');
-    console.log('   Level 3 (Platforms): OPA prod + data filtering + Cedar/AVP + OpenFGA prod + K8s authZ (RBAC/PSA/admission) + Conftest + Immuta + PlainID (8 lessons)');
+    console.log('   Level 3 (Platforms): OPA prod + data filtering + Cedar/AVP + OpenFGA prod + K8s authZ (RBAC/PSA/admission) + Conftest + cloud IAM (AWS/GCP/Azure) + Immuta + PlainID (10 lessons)');
     console.log('   Level 4 (Architecture): Patterns + testing + migration (3 lessons)');
     console.log('   Level 5 (Frontier): AI agents + 2 capstones (3 lessons)');
-    console.log('   Total: 24 lessons');
+    console.log('   Total: 26 lessons');
     console.log('');
     console.log('🚀 Features:');
     console.log('   ✓ Critically reviewed examples (OPA/Cedar/OpenFGA/Immuta/PlainID docs + GitHub repos)');

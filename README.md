@@ -1,8 +1,8 @@
 # Policy-Based Access Control Course
 
-An interactive, browser-based PBAC course covering authorization foundations, OPA/Rego, Cedar, OpenFGA, XACML/ALFA, Immuta, PlainID, K8s admission, CI policy gates, data filtering, enforcement architecture, and two build-and-defend capstones. Same framework as the GenAI and Quantum courses (static shell + adaptive quizzes + canvas Policy Lab); 24 lessons; 196-question bank (8–10 per lesson, 5 sampled per attempt); 2 capstone projects with rubrics.
+An interactive, browser-based PBAC course covering authorization foundations, OPA/Rego, Cedar, OpenFGA, XACML/ALFA, cloud IAM (AWS/GCP/Azure), Immuta, PlainID, K8s authorization, CI policy gates, data filtering, enforcement architecture, and two build-and-defend capstones. Same framework as the GenAI and Quantum courses (static shell + adaptive quizzes + canvas Policy Lab); 26 lessons; 216-question bank (8–11 per lesson, 5 sampled per attempt); 2 capstone projects with rubrics.
 
-> **Status:** 24 lessons across 5 levels, 196 quiz questions in banks (8–10 per lesson, 5 sampled per attempt, shuffled with review mode), 2 capstones with rubrics, 8 Policy Lab visualizers. Every vendor example critically reviewed against official docs (Sept 2026; currency re-verified Dec 2026 — see `docs/VERIFY-2026-12.md`) plus real-world GitHub repos. Version pins live in `versions.js` (single source of truth) and are freshness-gated in CI.
+> **Status:** 26 lessons across 5 levels, 216 quiz questions in banks (8–11 per lesson, 5 sampled per attempt, shuffled with review mode + spaced-repetition missed-question queue), 2 capstones with rubrics, 8 Policy Lab visualizers. Every vendor example critically reviewed against official docs (Sept 2026; currency re-verified Dec 2026 — see `docs/VERIFY-2026-12.md`) plus real-world GitHub repos. Version pins live in `versions.js` (single source of truth) and are freshness-gated in CI.
 
 ## Course Overview
 
@@ -29,18 +29,20 @@ An interactive, browser-based PBAC course covering authorization foundations, OP
 14. OpenFGA in Production (model API, contextual tuples, list-objects)
 15. Kubernetes Authorization End-to-End (RBAC, PSA, VAP/Kyverno/Gatekeeper choice)
 16. Policy in CI with Conftest (deny rules, exceptions, shift-left)
-17. Immuta Data Policies (subscription vs data, masking, guardrails)
-18. PlainID Enterprise Policies (WHO/WHAT/WHEN, PDP APIs)
+17. Cloud IAM I: AWS Authorization (policy types, evaluation logic, tag ABAC, Access Analyzer)
+18. Cloud IAM II: GCP/Azure & the PBAC Gap (roles + CEL conditions, hybrid pattern)
+19. Immuta Data Policies (subscription vs data, masking, guardrails)
+20. PlainID Enterprise Policies (WHO/WHAT/WHEN, PDP APIs)
 
 **Level 4: Architecture & Operations** (Expert)
-19. Enforcement Architecture (sidecar/gateway/middleware)
-20. Testing and Verification (suites, diffs, CI gates)
-21. Migrating RBAC to PBAC (strangler pattern)
+21. Enforcement Architecture (sidecar/gateway/middleware)
+22. Testing and Verification (suites, diffs, CI gates)
+23. Migrating RBAC to PBAC (strangler pattern)
 
 **Level 5: Frontier & Capstones** (Research)
-22. Authorizing AI Agents (3-gate LangChain pattern)
-23. Capstone: Secure an API Estate (with rubric)
-24. Capstone: Govern the Data Plane (with rubric)
+24. Authorizing AI Agents (3-gate pattern, MCP spec authZ, OWASP agentic taxonomy)
+25. Capstone: Secure an API Estate (with rubric)
+26. Capstone: Govern the Data Plane (with rubric)
 
 ## Features
 

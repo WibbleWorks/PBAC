@@ -590,7 +590,7 @@ const COURSE_DATA = {
                                     { text: "Passwords contain a special character", isCorrect: false },
                                     { text: "The homepage has no broken images", isCorrect: false }
                                 ],
-                                explanation: "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 20).",
+                                explanation: "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 22).",
                                 difficulty: 2, concept: "Regression Tests"
                             },
                             {
@@ -686,7 +686,7 @@ const COURSE_DATA = {
 
                         <div class="lesson-section">
                             <h3>🏛️ Compliance Maps to Policy Artifacts (Partially)</h3>
-                            <p>SOC 2, ISO 27001, HIPAA, GDPR, and the EU AI Act all ask variants of: <em>define access rules, enforce least privilege, review them, log decisions.</em> Versioned policy + decision logs + periodic access reviews <strong>support</strong> controls like SOC 2 CC6/CC7, ISO A.5/A.8, HIPAA §164.308/312, and GDPR Art. 5/25/32 — <strong>but do not alone satisfy them</strong>. The EU AI Act's high-risk obligations (Annex III) have applied since <strong>2026-08-02</strong>: deployer duties like human oversight (Art. 14), logging (Art. 12), and cybersecurity (Art. 15) need processes that policy artifacts only <em>support</em> — the Act still needs risk management, data governance, and robustness, and for AI management systems as a whole ISO/IEC 42001 is the companion standard (Lesson 22). HIPAA still needs administrative/physical safeguards + risk analysis; GDPR still needs DPIAs, subject rights, breach notification, minimization. Map control-by-control; residual work (reviews, DPIAs, incident process, tagging stewardship) is real labor, not "almost free".</p>
+                            <p>SOC 2, ISO 27001, HIPAA, GDPR, and the EU AI Act all ask variants of: <em>define access rules, enforce least privilege, review them, log decisions.</em> Versioned policy + decision logs + periodic access reviews <strong>support</strong> controls like SOC 2 CC6/CC7, ISO A.5/A.8, HIPAA §164.308/312, and GDPR Art. 5/25/32 — <strong>but do not alone satisfy them</strong>. The EU AI Act's high-risk obligations (Annex III) have applied since <strong>2026-08-02</strong>: deployer duties like human oversight (Art. 14), logging (Art. 12), and cybersecurity (Art. 15) need processes that policy artifacts only <em>support</em> — the Act still needs risk management, data governance, and robustness, and for AI management systems as a whole ISO/IEC 42001 is the companion standard (Lesson 24). HIPAA still needs administrative/physical safeguards + risk analysis; GDPR still needs DPIAs, subject rights, breach notification, minimization. Map control-by-control; residual work (reviews, DPIAs, incident process, tagging stewardship) is real labor, not "almost free".</p>
                         </div>
 
                             <div class="lesson-section">
@@ -847,7 +847,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 3: Platforms in Production (Advanced) - Lessons 11-18 (in practical-examples.js)
+        // LEVEL 3: Platforms in Production (Advanced) - Lessons 11-20 (in practical-examples.js)
         advanced: {
             name: "Platforms in Production",
             description: "OPA, Cedar, OpenFGA, Immuta, and PlainID operated for real",
@@ -856,7 +856,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 4: Architecture & Operations (Expert) - Lessons 19-21 (in practical-examples.js)
+        // LEVEL 4: Architecture & Operations (Expert) - Lessons 21-23 (in practical-examples.js)
         expert: {
             name: "Architecture & Operations",
             description: "Enforcement patterns, verification, and migration",
@@ -865,7 +865,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 5: Frontier & Capstones (Research) - Lessons 22-24 (in practical-examples.js)
+        // LEVEL 5: Frontier & Capstones (Research) - Lessons 24-26 (in practical-examples.js)
         research: {
             name: "Frontier & Capstones",
             description: "AI-agent authorization and two build-and-defend capstones",
