@@ -661,10 +661,14 @@ class QuizSystem {
             feedback = `🔄 Keep practicing! Review the concepts and try again.`;
         }
 
+        // Concept jump (Task 12): weak concepts link to their owning lesson.
         const weakList = this.weakConcepts.length > 0 ?
             `<div class="weak-areas">
                 <h4>📋 Areas to Review:</h4>
-                <ul>${this.weakConcepts.map(c => `<li>${c}</li>`).join('')}</ul>
+                <ul>${this.weakConcepts.map(c => {
+                    const safe = String(c).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                    return `<li><a href="#" class="concept-link" data-concept="${safe}" title="Jump to the lesson that owns this concept">${c}</a></li>`;
+                }).join('')}</ul>
              </div>` : '';
 
         return `
