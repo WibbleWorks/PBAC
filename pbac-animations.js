@@ -5,7 +5,7 @@
 // startAnimation(type, data), stopAnimation(), resetAnimation(), drawFrame().
 
 class PBACAnimations {
-    constructor() {
+    constructor(options = {}) {
         this.canvas = null;
         this.ctx = null;
         this.animationContainer = null;
@@ -58,7 +58,8 @@ class PBACAnimations {
         this.maskRole = 'analyst';
         this.authPattern = 'sidecar';
 
-        this.init();
+        // options.noInit lets unit tests read the scenario tables without a DOM (tests/simulators.mjs)
+        if (!(options && options.noInit)) this.init();
     }
 
     init() {
@@ -371,17 +372,11 @@ class PBACAnimations {
 
     drawDenySim(ctx, W, H) {
         const s = this.denyScenarios[this.denyScenario];
-        let verdict, reason;
-        if (!this.denyRules) { verdict = 'ALLOW (no default-deny!)'; reason = 'Without default deny, unmatched requests fall through to ALLOW.'; }
-        else if (s.admin) { verdict = 'ALLOW'; reason = 'Matched rule: admin may read.'; }
-        else if (s.owner && s.mfa) { verdict = 'ALLOW'; reason = 'Matched rule: owner + MFA may edit.'; }
-        else if (s.owner) { verdict = 'DENY'; reason = 'Owner but no MFA -> no rule matches -> default deny.'; }
-        else { verdict = 'DENY'; reason = 'No rule matches stranger -> default deny.'; }
+        const { verdict, reason, ok } = denyVerdict(s, this.denyRules);
         ctx.fillStyle = '#e2e8f0'; ctx.font = '600 13px system-ui';
         ctx.fillText('Request: ' + s.label, 12, 48);
         ctx.font = '12px system-ui'; ctx.fillStyle = '#94a3b8';
         ctx.fillText(`default allow := ${this.denyRules ? 'false (deny-closed)' : 'true (DANGEROUS)'}`, 12, 72);
-        const ok = verdict.startsWith('ALLOW') && this.denyRules;
         ctx.fillStyle = ok ? '#22c55e' : '#ef4444'; ctx.font = '700 22px system-ui';
         ctx.fillText('verdict: ' + verdict, 12, 110);
         ctx.fillStyle = '#c5d4e3'; ctx.font = '12px system-ui';
@@ -393,15 +388,7 @@ class PBACAnimations {
 
     drawRego(ctx, W, H) {
         const s = this.regoScenarios[this.regoScenario];
-        // Exactly Lesson 7's three rules (package demo), including the
-        // URL→group derivation: teamName := concat("", ["Team", teamId]).
-        const derived = 'Team' + (s.teamId || '123');
-        const fullAllow = s.roles.includes('api-full');
-        const readAllow = s.method === 'GET' && s.roles.includes('api-read');
-        const teamAllow = (s.method === 'GET' || s.method === 'PUT') && s.groups.includes(derived);
-        const allow = fullAllow || readAllow || teamAllow;
-        const which = fullAllow ? 'Matched "api-full" rule.' : readAllow ? 'Matched "api-read" GET rule.' : teamAllow ? 'Matched team-membership rule (' + derived + ' derived from URL).' : '';
-        const miss = !allow && (s.method === 'GET' || s.method === 'PUT') && s.groups.length ? ' Derived ' + derived + ' from URL not in groups — the IDOR-closing derivation.' : '';
+        const { allow, which, miss } = regoVerdict(s);
         ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px system-ui';
         ctx.fillText('package demo  |  default allow := false', 12, 48);
         ctx.fillStyle = '#94a3b8'; ctx.font = '12px monospace';
@@ -421,19 +408,7 @@ class PBACAnimations {
 
     drawCedar(ctx, W, H) {
         const s = this.cedarScenarios[this.cedarScenario];
-        // Missing-attribute path: owner unknown -> evaluation error, the
-        // owner-scoped policy is skipped, default-deny follows. Lesson 8 Q6.
-        const missingOwner = (s.owner === null || s.owner === undefined);
-        // Exactly Lesson 8's three policies:
-        const p1 = !missingOwner && s.principal === 'alice' && s.action === 'view' && s.photo === 'VacationPhoto94.jpg';
-        const p2 = !missingOwner && s.action === 'editPhoto' && s.principal === s.owner;
-        const forbid = !missingOwner && s.priv && s.principal !== s.owner;
-        const decision = !missingOwner && (p1 || p2) && !forbid ? 'Allow' : 'Deny';
-        const which = missingOwner ? 'owner attribute missing: evaluation error, policy skipped -> default deny. Check errors diagnostics + schema (Lesson 8).'
-            : forbid ? 'F (private-forbid) matches and is not escaped -> forbid wins.'
-            : p1 ? 'P1 (alice-only view permit) matches, no forbid.'
-            : p2 ? 'P2 (owner editPhoto permit) matches, owner escapes the forbid.'
-            : 'No permit matches (bob has no view permit on this photo).';
+        const { decision, which } = cedarVerdict(s);
         ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px system-ui';
         ctx.fillText('P1 permit: alice view VacationPhoto94.jpg', 12, 48);
         ctx.fillText('P2 permit: owner editPhoto (when owner==principal)', 12, 66);
@@ -455,7 +430,7 @@ class PBACAnimations {
         // [user, team#member] or editor; editor implies viewer (concentric);
         // team membership resolves transitively. s.result stays as the
         // documented expectation — a mismatch would flag model/canvas drift.
-        const computed = this.fgaCheck(s.check, s.tuples);
+        const computed = fgaCheck(s.check, s.tuples);
         const result = computed;
         ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px system-ui';
         ctx.fillText('model: type document { viewer: [user] or editor }', 12, 48);
@@ -469,37 +444,6 @@ class PBACAnimations {
         if (computed !== s.result) this.announce('Drift warning: computed ' + computed + ' differs from documented ' + s.result + '.');
         ctx.fillStyle = '#64748b'; ctx.font = '11px system-ui';
         ctx.fillText('OpenFGA: viewer defined as editor => concentric inherit.', 12, H - 16);
-    }
-
-    fgaCheck(check, tuples) {
-        const parts = String(check).trim().split(/\s+/);
-        if (parts.length < 3) return false;
-        const subject = parts[0], relation = parts[1], object = parts.slice(2).join(' ');
-        const edges = tuples.map(t => {
-            const p = String(t).trim().split(/\s+/);
-            return { s: p[0], r: p[1], o: p.slice(2).join(' ') };
-        });
-        const has = (s, r, o) => edges.some(e => e.s === s && e.r === r && e.o === o);
-        const isMember = (team, user, depth) => {
-            if (depth > 4) return false;
-            if (has(team, 'member', user)) return true;
-            return edges.some(e => e.s === team && e.r === 'member' && String(e.o).startsWith('team:') && isMember(e.o, user, depth + 1));
-        };
-        const can = (s, rel, o, seen, depth) => {
-            if (depth > 6) return false;
-            const key = s + '|' + rel + '|' + o;
-            if (seen.includes(key)) return false;
-            seen.push(key);
-            if (has(s, rel, o)) return true;
-            if (rel === 'viewer' && can(s, 'editor', o, seen, depth + 1)) return true;
-            for (const e of edges) {
-                if (e.o === o && (e.r === rel || (rel === 'viewer' && e.r === 'editor')) && String(e.s).startsWith('team:')) {
-                    if (isMember(e.s, s, 0)) return true;
-                }
-            }
-            return false;
-        };
-        return can(subject, relation, object, [], 0);
     }
 
     drawMasking(ctx, W, H) {
@@ -564,9 +508,86 @@ class PBACAnimations {
     }
 }
 
-window.animations = new PBACAnimations();
+// ---- Pure verdict functions (Phase 3 Task 3: unit-tested by tests/simulators.mjs) ----
+// Extracted from the draw* methods so the lesson<->simulator verdict logic is
+// tested directly in CI (drift becomes a build failure, not a manual review find).
 
-// Export for module usage
+function denyVerdict(s, denyRules) {
+    let verdict, reason;
+    if (!denyRules) { verdict = 'ALLOW (no default-deny!)'; reason = 'Without default deny, unmatched requests fall through to ALLOW.'; }
+    else if (s.admin) { verdict = 'ALLOW'; reason = 'Matched rule: admin may read.'; }
+    else if (s.owner && s.mfa) { verdict = 'ALLOW'; reason = 'Matched rule: owner + MFA may edit.'; }
+    else if (s.owner) { verdict = 'DENY'; reason = 'Owner but no MFA -> no rule matches -> default deny.'; }
+    else { verdict = 'DENY'; reason = 'No rule matches stranger -> default deny.'; }
+    return { verdict, reason, ok: verdict.startsWith('ALLOW') && denyRules };
+}
+
+function regoVerdict(s) {
+    // Exactly Lesson 7's three rules (package demo), including the
+    // URL->group derivation: teamName := concat("", ["Team", teamId]).
+    const derived = 'Team' + (s.teamId || '123');
+    const fullAllow = s.roles.includes('api-full');
+    const readAllow = s.method === 'GET' && s.roles.includes('api-read');
+    const teamAllow = (s.method === 'GET' || s.method === 'PUT') && s.groups.includes(derived);
+    const allow = fullAllow || readAllow || teamAllow;
+    const which = fullAllow ? 'Matched "api-full" rule.' : readAllow ? 'Matched "api-read" GET rule.' : teamAllow ? 'Matched team-membership rule (' + derived + ' derived from URL).' : '';
+    const miss = !allow && (s.method === 'GET' || s.method === 'PUT') && s.groups.length ? ' Derived ' + derived + ' from URL not in groups — the IDOR-closing derivation.' : '';
+    return { allow, derived, which, miss };
+}
+
+function cedarVerdict(s) {
+    // Exactly Lesson 8's three policies: P1 alice-only view of
+    // VacationPhoto94.jpg, P2 owner editPhoto, F private-forbid unless owner.
+    // Missing-attribute path: owner unknown -> evaluation error, the
+    // owner-scoped policy is skipped, default-deny follows (Lesson 8 Q6).
+    const missingOwner = (s.owner === null || s.owner === undefined);
+    const p1 = !missingOwner && s.principal === 'alice' && s.action === 'view' && s.photo === 'VacationPhoto94.jpg';
+    const p2 = !missingOwner && s.action === 'editPhoto' && s.principal === s.owner;
+    const forbid = !missingOwner && s.priv && s.principal !== s.owner;
+    const decision = !missingOwner && (p1 || p2) && !forbid ? 'Allow' : 'Deny';
+    const which = missingOwner ? 'owner attribute missing: evaluation error, policy skipped -> default deny. Check errors diagnostics + schema (Lesson 8).'
+        : forbid ? 'F (private-forbid) matches and is not escaped -> forbid wins.'
+        : p1 ? 'P1 (alice-only view permit) matches, no forbid.'
+        : p2 ? 'P2 (owner editPhoto permit) matches, owner escapes the forbid.'
+        : 'No permit matches (bob has no view permit on this photo).';
+    return { decision, which, missingOwner, p1, p2, forbid };
+}
+
+function fgaCheck(check, tuples) {
+    const parts = String(check).trim().split(/\s+/);
+    if (parts.length < 3) return false;
+    const subject = parts[0], relation = parts[1], object = parts.slice(2).join(' ');
+    const edges = tuples.map(t => {
+        const p = String(t).trim().split(/\s+/);
+        return { s: p[0], r: p[1], o: p.slice(2).join(' ') };
+    });
+    const has = (s, r, o) => edges.some(e => e.s === s && e.r === r && e.o === o);
+    const isMember = (team, user, depth) => {
+        if (depth > 4) return false;
+        if (has(team, 'member', user)) return true;
+        return edges.some(e => e.s === team && e.r === 'member' && String(e.o).startsWith('team:') && isMember(e.o, user, depth + 1));
+    };
+    const can = (s, rel, o, seen, depth) => {
+        if (depth > 6) return false;
+        const key = s + '|' + rel + '|' + o;
+        if (seen.includes(key)) return false;
+        seen.push(key);
+        if (has(s, rel, o)) return true;
+        if (rel === 'viewer' && can(s, 'editor', o, seen, depth + 1)) return true;
+        for (const e of edges) {
+            if (e.o === o && (e.r === rel || (rel === 'viewer' && e.r === 'editor')) && String(e.s).startsWith('team:')) {
+                if (isMember(e.s, s, 0)) return true;
+            }
+        }
+        return false;
+    };
+    return can(subject, relation, object, [], 0);
+}
+
+if (typeof window !== 'undefined') window.animations = new PBACAnimations();
+
+// Export for module usage + pure functions for tests
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = PBACAnimations;
+    module.exports.simulators = { denyVerdict, regoVerdict, cedarVerdict, fgaCheck };
 }

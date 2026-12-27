@@ -78,6 +78,19 @@ jobs:
           OPA_BIN: ./opa
         run: node scripts/check-rego-snippets.mjs
 
+  simulator-tests:
+    # Phase 3 Task 3: unit tests for the simulator verdict functions
+    # (pbac-animations.js) — lesson<->simulator drift becomes a build failure.
+    name: Simulator verdict unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run simulator tests
+        run: node tests/simulators.mjs
+
   upstream-drift:
     # Non-blocking report: how far behind each versions.js pin the upstream
     # latest release is. continue-on-error — drift is information, not a gate.
@@ -155,7 +168,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [syntax, version-pin-lint, freshness, rego-snippets, schema-validate, concept-coverage, smoke, a11y]
+    needs: [syntax, version-pin-lint, freshness, rego-snippets, simulator-tests, schema-validate, concept-coverage, smoke, a11y]
     runs-on: ubuntu-latest
     permissions:
       pages: write
