@@ -74,7 +74,11 @@ for (const l of lessons) {
     for (const q of (l.lesson.quiz?.questions || [])) {
         if (!declared.has(q.concept)) fail(`${l.id} ${q.id}: mistag '${q.concept}' not in concepts[]`);
         const correct = (q.options || []).filter(o => o.isCorrect).length;
-        if ((q.options || []).length !== 4 || correct !== 1) fail(`${l.id} ${q.id}: ${q.options?.length} options / ${correct} correct (need 4/1)`);
+        const qtype = q.type || 'multiple-choice';
+        const shapeOk = (q.options || []).length === 4 && (
+            qtype === 'multi-select' ? (correct >= 2 && correct <= 3) :
+            qtype === 'ordering' ? correct === 4 : correct === 1);
+        if (!shapeOk) fail(`${l.id} ${q.id}: invalid ${qtype} shape — ${q.options?.length} options / ${correct} correct`);
     }
     const bankN = (l.lesson.quiz?.questions || []).length;
     const sampleN = l.lesson.quiz?.sampleSize || bankN;

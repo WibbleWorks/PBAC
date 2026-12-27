@@ -165,8 +165,20 @@ if (!pw) {
                         const n = window.quiz.activeCount;
                         for (let i = 0; i < n; i++) {
                             const q = window.quiz._origQuestion(i);
-                            const correctOrig = q.options.findIndex(o => o.isCorrect);
-                            window.quiz.userAnswers[i] = window.quiz.optionOrder[i].indexOf(correctOrig);
+                            const optMap = window.quiz.optionOrder[i]; // display index -> original index
+                            const qtype = q.type || 'multiple-choice';
+                            if (qtype === 'multi-select') {
+                                // every correct option, expressed as display indices
+                                window.quiz.userAnswers[i] = q.options
+                                    .map((o, oi) => (o.isCorrect ? optMap.indexOf(oi) : -1))
+                                    .filter((d) => d >= 0);
+                            } else if (qtype === 'ordering') {
+                                // display indices arranged in authored (correct) order
+                                window.quiz.userAnswers[i] = q.options.map((_, oi) => optMap.indexOf(oi));
+                            } else {
+                                const correctOrig = q.options.findIndex(o => o.isCorrect);
+                                window.quiz.userAnswers[i] = optMap.indexOf(correctOrig);
+                            }
                         }
                         window.quiz.endQuiz();
                         if (window.quiz.score !== 100) out.quizErrs.push(`${id}: all-correct run scored ${window.quiz.score}`);

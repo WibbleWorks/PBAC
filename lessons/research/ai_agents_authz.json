@@ -285,6 +285,32 @@
         "explanation": "ASI02's canonical example is chaining a harmless tool with a sensitive API. Per-step permission checks miss composition; the Enforcement Limits section requires modeling dangerous compositions explicitly (LLM03:2026 Excessive Agency is the umbrella risk).",
         "difficulty": 2,
         "concept": "OWASP Agentic Taxonomy"
+      },
+      {
+        "id": "q11",
+        "type": "multi-select",
+        "question": "Under the 2026-07-28 MCP authorization spec, which of these are normative requirements? (Select all that apply.)",
+        "options": [
+          {
+            "text": "Clients MUST include the RFC 8707 resource parameter on both authorization and token requests",
+            "isCorrect": true
+          },
+          {
+            "text": "Servers MUST validate that access tokens were issued specifically for them as the intended audience",
+            "isCorrect": true
+          },
+          {
+            "text": "Servers MUST NOT accept or transit any other tokens (no token passthrough)",
+            "isCorrect": true
+          },
+          {
+            "text": "Dynamic client registration is the only supported client registration mechanism",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "The first three are MUSTs in the 2026-07-28 spec (resource indicator on both requests, audience binding, no token passthrough). Dynamic client registration is deprecated in favour of Client ID Metadata Documents, so it is not the only mechanism — it is not even the preferred one.",
+        "difficulty": 2,
+        "concept": "MCP Audience Binding"
       }
     ]
   },

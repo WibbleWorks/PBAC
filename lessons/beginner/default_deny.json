@@ -231,6 +231,32 @@
         "explanation": "Default-deny covers the unknown-unknowns: new resources are closed on arrival, opened deliberately.",
         "difficulty": 1,
         "concept": "Default Deny"
+      },
+      {
+        "id": "q9",
+        "type": "multi-select",
+        "question": "Which of these are fail-open smells? (Select all that apply.)",
+        "options": [
+          {
+            "text": "failure_mode_allow: true on a gateway authorization filter",
+            "isCorrect": true
+          },
+          {
+            "text": "OPA_FAIL_OPEN=true in a middleware environment",
+            "isCorrect": true
+          },
+          {
+            "text": "A try/except around the PDP call that continues to the handler on timeout",
+            "isCorrect": true
+          },
+          {
+            "text": "default allow := false with a deny_reason helper for unmatched requests",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "The first three all resolve to ALLOW when the authorization path fails or is misconfigured — the fail-open smells list. The fourth is the opposite: an explicit deny-by-default posture with a diagnostic helper; it fails closed.",
+        "difficulty": 2,
+        "concept": "Fail-Open Smells"
       }
     ]
   },

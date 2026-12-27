@@ -231,6 +231,32 @@
         "explanation": "PDPs are deterministic over (policy, input). Divergent answers mean divergent inputs — diff them before blaming the engine.",
         "difficulty": 1,
         "concept": "PDP"
+      },
+      {
+        "id": "q9",
+        "type": "ordering",
+        "question": "Arrange the decision lifecycle into the correct order (top to bottom).",
+        "options": [
+          {
+            "text": "Client calls GET /reports/q3 with a JWT",
+            "isCorrect": true
+          },
+          {
+            "text": "PEP intercepts and extracts subject, action, resource and context",
+            "isCorrect": true
+          },
+          {
+            "text": "PEP queries the PDP; the PDP evaluates policy + attributes and returns ALLOW/DENY",
+            "isCorrect": true
+          },
+          {
+            "text": "PEP enforces the decision: forward the request or return 403",
+            "isCorrect": true
+          }
+        ],
+        "explanation": "Enforcement brackets the decision: the PEP intercepts first (step 2) and enforces last (step 4); the PDP only ever sees the query the PEP builds (step 3). The client's JWT starts the sequence (step 1).",
+        "difficulty": 2,
+        "concept": "PEP vs PDP Separation"
       }
     ]
   },

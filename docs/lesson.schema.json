@@ -105,20 +105,20 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "pattern": "^q[0-9]+$", "description": "Within-quiz id like 'q1'." },
-        "type": { "type": "string", "enum": ["multiple-choice"] },
+        "type": { "type": "string", "enum": ["multiple-choice", "multi-select", "ordering"], "description": "multiple-choice: one correct option. multi-select: 2-3 correct options, learner toggles any number, scored all-or-nothing. ordering: options are authored in the CORRECT order (all isCorrect true), rendered shuffled, learner reorders, scored on exact order." },
         "question": { "type": "string" },
         "options": {
           "type": "array",
           "minItems": 4,
           "maxItems": 4,
-          "description": "EXACTLY four answer options (course convention).",
+          "description": "EXACTLY four answer options (course convention). isCorrect usage by type: multiple-choice = exactly one true; multi-select = 2-3 true; ordering = all four true (authored array order is the correct sequence).",
           "items": {
             "type": "object",
             "required": ["text", "isCorrect"],
             "additionalProperties": false,
             "properties": {
               "text": { "type": "string" },
-              "isCorrect": { "type": "boolean", "description": "True for the one correct option." }
+              "isCorrect": { "type": "boolean", "description": "Correct-option marker (see options description for per-type rules)." }
             }
           }
         },

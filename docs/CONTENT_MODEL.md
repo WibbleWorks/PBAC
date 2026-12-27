@@ -24,7 +24,15 @@ Framework note: this course reuses the GenAI/Quantum course shell (`index.html` 
 
 ## Shape of `quiz`
 
-Question **banks of 8** per lesson with exactly 4 options each, exactly one `isCorrect: true`. Each attempt samples `sampleSize: 5`, so `passingScore: 60` stays on the reachable 0/20/40/60/80/100 ladder and memorization by order fails. Every question needs an `explanation` (shown in Review mode) and a `concept` tag from the lesson's `concepts` — and every concept must be tagged by at least one question (`scripts/check-concept-coverage.mjs` enforces both directions in CI). Question and option order are shuffled at runtime by `quiz-system.js`.
+Question **banks of 8** per lesson with exactly 4 options each. Each attempt samples `sampleSize: 5`, so `passingScore: 60` stays on the reachable 0/20/40/60/80/100 ladder and memorization by order fails. Every question needs an `explanation` (shown in Review mode) and a `concept` tag from the lesson's `concepts` — and every concept must be tagged by at least one question (`scripts/check-concept-coverage.mjs` enforces both directions in CI). Question and option order are shuffled at runtime by `quiz-system.js`.
+
+**Question types (Phase 3 Task 5)** — the `type` field selects the interaction and the `isCorrect` rule (enforced by `validate-lessons.mjs` + `check-concept-coverage.mjs`):
+
+| `type` | Options | `isCorrect` rule | Interaction / scoring |
+|---|---|---|---|
+| `multiple-choice` (default) | exactly 4 | exactly 1 true | click one; immediate right/wrong feedback |
+| `multi-select` | exactly 4 | 2–3 true | toggle any number (role=checkbox); scored all-or-nothing in `endQuiz` |
+| `ordering` | exactly 4 | **all four** true | authored array order IS the correct sequence; rendered shuffled; learner uses ▲/▼ to reorder; scored on exact order (no partial credit) |
 
 ## Shape of `animation`
 

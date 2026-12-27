@@ -495,6 +495,18 @@ const COURSE_DATA = {
                                 ],
                                 explanation: "PDPs are deterministic over (policy, input). Divergent answers mean divergent inputs — diff them before blaming the engine.",
                                 difficulty: 1, concept: "PDP"
+                            },
+                            {
+                                id: "q9", type: "ordering",
+                                question: "Arrange the decision lifecycle into the correct order (top to bottom).",
+                                options: [
+                                    { text: "Client calls GET /reports/q3 with a JWT", isCorrect: true },
+                                    { text: "PEP intercepts and extracts subject, action, resource and context", isCorrect: true },
+                                    { text: "PEP queries the PDP; the PDP evaluates policy + attributes and returns ALLOW/DENY", isCorrect: true },
+                                    { text: "PEP enforces the decision: forward the request or return 403", isCorrect: true }
+                                ],
+                                explanation: "Enforcement brackets the decision: the PEP intercepts first (step 2) and enforces last (step 4); the PDP only ever sees the query the PEP builds (step 3). The client's JWT starts the sequence (step 1).",
+                                difficulty: 2, concept: "PEP vs PDP Separation"
                             }
                         ]
                     },
@@ -652,6 +664,18 @@ const COURSE_DATA = {
                                 ],
                                 explanation: "Default-deny covers the unknown-unknowns: new resources are closed on arrival, opened deliberately.",
                                 difficulty: 1, concept: "Default Deny"
+                            },
+                            {
+                                id: "q9", type: "multi-select",
+                                question: "Which of these are fail-open smells? (Select all that apply.)",
+                                options: [
+                                    { text: "failure_mode_allow: true on a gateway authorization filter", isCorrect: true },
+                                    { text: "OPA_FAIL_OPEN=true in a middleware environment", isCorrect: true },
+                                    { text: "A try/except around the PDP call that continues to the handler on timeout", isCorrect: true },
+                                    { text: "default allow := false with a deny_reason helper for unmatched requests", isCorrect: false }
+                                ],
+                                explanation: "The first three all resolve to ALLOW when the authorization path fails or is misconfigured — the fail-open smells list. The fourth is the opposite: an explicit deny-by-default posture with a diagnostic helper; it fails closed.",
+                                difficulty: 2, concept: "Fail-Open Smells"
                             }
                         ]
                     },
