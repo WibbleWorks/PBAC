@@ -602,7 +602,7 @@ const COURSE_DATA = {
                                     { text: "Passwords contain a special character", isCorrect: false },
                                     { text: "The homepage has no broken images", isCorrect: false }
                                 ],
-                                explanation: "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 22).",
+                                explanation: "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 25).",
                                 difficulty: 2, concept: "Regression Tests"
                             },
                             {
@@ -710,7 +710,7 @@ const COURSE_DATA = {
 
                         <div class="lesson-section">
                             <h3>🏛️ Compliance Maps to Policy Artifacts (Partially)</h3>
-                            <p>SOC 2, ISO 27001, HIPAA, GDPR, and the EU AI Act all ask variants of: <em>define access rules, enforce least privilege, review them, log decisions.</em> Versioned policy + decision logs + periodic access reviews <strong>support</strong> controls like SOC 2 CC6/CC7, ISO A.5/A.8, HIPAA §164.308/312, and GDPR Art. 5/25/32 — <strong>but do not alone satisfy them</strong>. The EU AI Act's timeline moved: Regulation (EU) 2026/1744 — the "Digital Omnibus on AI," in force since 2026-07-27 — <strong>postponed the Annex III high-risk obligations to 2027-12-02</strong> (Annex I embedded systems to 2028-08-02), while Art. 50 transparency duties have been enforceable since 2026-08-02 and the prohibitions and GPAI rules kept their dates. When the high-risk duties arrive, the Act's provider obligations — logging (Art. 12), human oversight (Art. 14), cybersecurity (Art. 15) — and the deployer obligations in Art. 26 will need processes that policy artifacts only <em>support</em> — the Act still needs risk management, data governance, and robustness; ISO/IEC 42001 is the companion AI-management-system standard (Lesson 24), and it confers no presumption of conformity by itself. HIPAA still needs administrative/physical safeguards + risk analysis; GDPR still needs DPIAs, subject rights, breach notification, minimization. Map control-by-control; residual work (reviews, DPIAs, incident process, tagging stewardship) is real labor, not "almost free".</p>
+                            <p>SOC 2, ISO 27001, HIPAA, GDPR, and the EU AI Act all ask variants of: <em>define access rules, enforce least privilege, review them, log decisions.</em> Versioned policy + decision logs + periodic access reviews <strong>support</strong> controls like SOC 2 CC6/CC7, ISO A.5/A.8, HIPAA §164.308/312, and GDPR Art. 5/25/32 — <strong>but do not alone satisfy them</strong>. The EU AI Act's timeline moved: Regulation (EU) 2026/1744 — the "Digital Omnibus on AI," in force since 2026-07-27 — <strong>postponed the Annex III high-risk obligations to 2027-12-02</strong> (Annex I embedded systems to 2028-08-02), while Art. 50 transparency duties have been enforceable since 2026-08-02 and the prohibitions and GPAI rules kept their dates. When the high-risk duties arrive, the Act's provider obligations — logging (Art. 12), human oversight (Art. 14), cybersecurity (Art. 15) — and the deployer obligations in Art. 26 will need processes that policy artifacts only <em>support</em> — the Act still needs risk management, data governance, and robustness; ISO/IEC 42001 is the companion AI-management-system standard (Lesson 29), and it confers no presumption of conformity by itself. HIPAA still needs administrative/physical safeguards + risk analysis; GDPR still needs DPIAs, subject rights, breach notification, minimization. Map control-by-control; residual work (reviews, DPIAs, incident process, tagging stewardship) is real labor, not "almost free".</p>
                         </div>
 
                             <div class="lesson-section">
@@ -871,7 +871,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 3: Platforms in Production (Advanced) - Lessons 11-20 (in practical-examples.js)
+        // LEVEL 3: Platforms in Production (Advanced) - Lessons 11-22 (in practical-examples.js)
         advanced: {
             name: "Platforms in Production",
             description: "OPA, Cedar, OpenFGA, Immuta, and PlainID operated for real",
@@ -880,7 +880,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 4: Architecture & Operations (Expert) - Lessons 21-23 (in practical-examples.js)
+        // LEVEL 4: Architecture & Operations (Expert) - Lessons 23-28 (in practical-examples.js)
         expert: {
             name: "Architecture & Operations",
             description: "Enforcement patterns, verification, and migration",
@@ -889,7 +889,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 5: Frontier & Capstones (Research) - Lessons 24-26 (in practical-examples.js)
+        // LEVEL 5: Frontier & Capstones (Research) - Lessons 29-32 (in practical-examples.js)
         research: {
             name: "Frontier & Capstones",
             description: "AI-agent authorization and two build-and-defend capstones",

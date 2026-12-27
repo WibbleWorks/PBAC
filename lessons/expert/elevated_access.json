@@ -1,0 +1,247 @@
+{
+  "id": "elevated_access",
+  "title": "Elevated & Exceptional Access",
+  "subtitle": "JIT elevation, approvals, break-glass, and separation of duties as policy",
+  "level": "expert",
+  "number": 28,
+  "estimatedTime": 50,
+  "difficulty": 3,
+  "prerequisites": [
+    "xacml_alfa",
+    "migration_rbac_pbac"
+  ],
+  "content": "\n            <div class=\"lesson-section\">\n                <h3>⏳ Standing Access Is the Default Failure</h3>\n                <p>The most dangerous grant is the one nobody has to ask for again. <strong>Just-in-time (JIT) elevation</strong> flips the model: access starts closed, the user requests it, an approval decides, the grant is time-boxed, and it auto-expires. Azure Privileged Identity Management (PIM) is the best-known shape; IAM Identity Center temporary access and Google Privileged Access Manager implement the same pattern. Conditions usually attach: MFA, ticket reference, justification, maximum duration.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>✅ Approval Workflows as Policy</h3>\n                <ul>\n                    <li><strong>A request is an authorization decision with obligations.</strong> Who may request, who must approve (manager, resource owner, security), how long the grant lasts and what evidence is recorded.</li>\n                    <li><strong>Separation of duties inside the flow:</strong> the requester must not be the approver; risky grants need four-eyes (two distinct approvers).</li>\n                    <li><strong>Expiry is the point:</strong> a grant without an end time is just standing access with extra steps.</li>\n                </ul>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🔨 Break-Glass (Emergency Access)</h3>\n                <p>When the normal flow or the PDP is unavailable, you need a pre-provisioned emergency path — not an undocumented fail-open. Break-glass means: <strong>dual control</strong> (two independent approvers, or split credentials so no single person holds the key), a dedicated emergency role/account, <strong>loud alerting on every use</strong>, a short time window, and a mandatory post-use review. The emergency credential must be <em>sealed</em> (escrowed, tested, rotated) — because a break-glass that only exists on paper is a fail-open waiting for an incident.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>⚖️ Separation of Duties (SoD) as a Policy Constraint</h3>\n                <p>SoD says no single identity may hold a conflicting combination of duties — e.g. \"create vendor\" and \"approve payment\", or \"deploy to production\" and \"approve the change\". Encode it as an explicit constraint: <code>deny if holding(role_a) and holding(role_b)</code>. Check it at grant time and <em>continuously</em> across role assignments and entitlements (SoD analysis), because conflicts can arrive through role composition rather than a single grant.</p>\n                \n            <div class=\"code-example\" style=\"margin: 1rem 0; border-left: 4px solid var(--ai-purple);\" data-code-id=\"pbac-cb-39\">\n                <div style=\"display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.5rem; background: var(--surface-light); border-radius: 4px 4px 0 0;\">\n                    <span style=\"font-size: 0.8rem; color: var(--text-muted);\">SoD as an explicit prohibit rule — evaluated at grant time and continuously</span>\n                    <button class=\"btn-small\" onclick=\"pbacCopy('pbac-cb-39')\" aria-label=\"Copy code\" style=\"padding: 0.15rem 0.4rem; font-size: 0.75rem; background: var(--surface-color); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;\">📋 Copy</button>\n                </div>\n                <pre style=\"margin: 0; padding: 1rem; background: var(--code-bg); border-radius: 0 4px 4px 0; overflow-x: auto; font-size: 0.85rem;\" tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-rego\"># SoD as a policy constraint (Rego shape)\npackage sod\n\ndefault allow := false\n\n# Allow a grant unless the identity holds a conflicting duty\nallow if {\n  not conflict(input.user.roles)\n}\n\nconflict(roles) if {\n  \"vendor_creator\" in roles\n  \"payment_approver\" in roles\n}</code></pre>\n                <div id=\"pbac-cb-39\" class=\"code-source\" style=\"display:none;\"># SoD as a policy constraint (Rego shape)\npackage sod\n\ndefault allow := false\n\n# Allow a grant unless the identity holds a conflicting duty\nallow if {\n  not conflict(input.user.roles)\n}\n\nconflict(roles) if {\n  \"vendor_creator\" in roles\n  \"payment_approver\" in roles\n}</div>\n            </div>\n        \n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>📜 Obligations, Operationalized (closes Lesson 10's loop)</h3>\n                <p>XACML obligations are instructions the PEP must satisfy alongside a decision: \"log with reason\", \"mask this field\", \"require approval before release\". In modern stacks an obligation becomes the <strong>workflow gate</strong> — the PDP says PERMIT-when-obligation-met (or returns an \"approval required\" obligation) and the request lands in an approval queue instead of being granted directly. An obligation the PEP ignores is not enforced; write a test for it like any other rule.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>⚠️ Critical Review Notes</h3>\n                <ul>\n                    <li><strong>Approval without expiry is slow standing access.</strong> Every approval carries a duration and an auto-revoke.</li>\n                    <li><strong>Approver fatigue is a security hole:</strong> if everything needs approval, approvers rubber-stamp. Scope approvals by risk and tier.</li>\n                    <li><strong>Break-glass must be rehearsed:</strong> test the emergency path on a schedule, rotate the credential after use, log and review every activation.</li>\n                    <li><strong>SoD at role level misses combinations:</strong> conflicts arrive via role assignment, group nesting and temporary elevation — check the effective entitlement set, continuously.</li>\n                </ul>\n            </div>\n            \n            <div class=\"lesson-section\" style=\"background: rgba(139, 92, 246, 0.08); border-left: 4px solid var(--ai-purple); padding: 0.75rem 1rem; border-radius: 4px;\">\n                <strong>🎮 Try it in the Policy Lab →</strong> Step through the decision flow: a request that needs an obligation — approval — before the grant is released. Use the controls under the canvas to switch scenarios and watch the verdict change.\n            </div>\n        \n        ",
+  "concepts": [
+    "JIT Elevation",
+    "Approval Workflows",
+    "Break-Glass",
+    "Separation of Duties",
+    "Obligations as Approvals"
+  ],
+  "quiz": {
+    "id": "elevated_access_quiz",
+    "title": "Elevated & Exceptional Access Quiz",
+    "passingScore": 60,
+    "sampleSize": 5,
+    "timeLimit": 420,
+    "questions": [
+      {
+        "id": "q1",
+        "type": "multiple-choice",
+        "question": "What is the core idea of just-in-time (JIT) elevation?",
+        "options": [
+          {
+            "text": "Access starts closed; a request is approved, time-boxed, and auto-expires — instead of standing access",
+            "isCorrect": true
+          },
+          {
+            "text": "Give everyone admin access but log it",
+            "isCorrect": false
+          },
+          {
+            "text": "Grant access permanently after a one-time approval",
+            "isCorrect": false
+          },
+          {
+            "text": "Disable MFA for privileged users",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "JIT replaces standing grants with a request→approval→time-boxed grant→auto-revoke loop (PIM-style). Expiry is what keeps it from becoming standing access.",
+        "difficulty": 1,
+        "concept": "JIT Elevation"
+      },
+      {
+        "id": "q2",
+        "type": "multiple-choice",
+        "question": "Which is an approval-workflow rule that upholds separation of duties?",
+        "options": [
+          {
+            "text": "The requester cannot be the approver; risky grants need two distinct approvers",
+            "isCorrect": true
+          },
+          {
+            "text": "Any manager can approve their own request",
+            "isCorrect": false
+          },
+          {
+            "text": "Approvals never expire",
+            "isCorrect": false
+          },
+          {
+            "text": "Approvers should be the least senior staff",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Requester ≠ approver, and four-eyes for high-risk grants. Approvals also carry a duration and an auto-revoke.",
+        "difficulty": 2,
+        "concept": "Approval Workflows"
+      },
+      {
+        "id": "q3",
+        "type": "multiple-choice",
+        "question": "What distinguishes a break-glass path from a backdoor?",
+        "options": [
+          {
+            "text": "Dual control, a dedicated emergency credential, loud alerting, short window, and mandatory post-use review",
+            "isCorrect": true
+          },
+          {
+            "text": "It is known only to the on-call engineer",
+            "isCorrect": false
+          },
+          {
+            "text": "It never expires so it is always available",
+            "isCorrect": false
+          },
+          {
+            "text": "It disables audit logging during an incident",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Break-glass is the pre-provisioned, audited, rehearsed emergency path — dual control + alerting + review. A shared secret only an engineer knows is a backdoor.",
+        "difficulty": 2,
+        "concept": "Break-Glass"
+      },
+      {
+        "id": "q4",
+        "type": "multiple-choice",
+        "question": "The PDP is unavailable. What is the best posture?",
+        "options": [
+          {
+            "text": "Fail closed normally; use the pre-provisioned, dual-control, alerted emergency role — never a silent fail-open",
+            "isCorrect": true
+          },
+          {
+            "text": "Set failure_mode_allow: true so requests keep flowing",
+            "isCorrect": false
+          },
+          {
+            "text": "Turn off authorization until the PDP is back",
+            "isCorrect": false
+          },
+          {
+            "text": "Let users self-approve during the outage",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "A fail-open switch is a breach waiting for an outage. Keep fail-closed; break-glass exists as a loud, bounded, reviewed exception, and it is rehearsed before you need it.",
+        "difficulty": 2,
+        "concept": "Break-Glass"
+      },
+      {
+        "id": "q5",
+        "type": "multiple-choice",
+        "question": "Which pair is a classic separation-of-duties conflict?",
+        "options": [
+          {
+            "text": "Create vendor and approve payment",
+            "isCorrect": true
+          },
+          {
+            "text": "Read reports and read dashboards",
+            "isCorrect": false
+          },
+          {
+            "text": "Log in with MFA and read public docs",
+            "isCorrect": false
+          },
+          {
+            "text": "Deploy to staging and read build logs",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "A single identity that can create a vendor and approve its payment can pay itself. SoD constraints forbid conflicting combinations and are checked continuously across the effective entitlement set.",
+        "difficulty": 1,
+        "concept": "Separation of Duties"
+      },
+      {
+        "id": "q6",
+        "type": "multiple-choice",
+        "question": "How should SoD be enforced in policy?",
+        "options": [
+          {
+            "text": "As an explicit prohibit constraint on conflicting duties, checked at grant time and continuously",
+            "isCorrect": true
+          },
+          {
+            "text": "As a note in the onboarding checklist",
+            "isCorrect": false
+          },
+          {
+            "text": "Only during the annual audit",
+            "isCorrect": false
+          },
+          {
+            "text": "By trusting managers to avoid it",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Encode it: deny when an identity holds both conflicting duties. Check at grant time and continuously — conflicts can arrive through role composition, not a single grant.",
+        "difficulty": 2,
+        "concept": "Separation of Duties"
+      },
+      {
+        "id": "q7",
+        "type": "multiple-choice",
+        "question": "What is an XACML obligation, and what does the PEP have to do with it?",
+        "options": [
+          {
+            "text": "A directive that must be satisfied alongside the decision (e.g. log with reason, require approval) — the PEP must enforce it",
+            "isCorrect": true
+          },
+          {
+            "text": "An optional comment in the policy",
+            "isCorrect": false
+          },
+          {
+            "text": "A second PDP that votes on the decision",
+            "isCorrect": false
+          },
+          {
+            "text": "A UI banner shown after access is granted",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Obligations are part of the decision contract: the PEP implements them (approval gate, logging, masking). If the PEP ignores an obligation, it is not enforced — test it like any rule.",
+        "difficulty": 2,
+        "concept": "Obligations as Approvals"
+      },
+      {
+        "id": "q8",
+        "type": "multiple-choice",
+        "question": "Which of these makes obligations operational as approval flows?",
+        "options": [
+          {
+            "text": "The PDP returns an approval-required obligation (PERMIT-when-met), and the request enters an approval queue before release",
+            "isCorrect": true
+          },
+          {
+            "text": "The user clicks accept on a terms dialog",
+            "isCorrect": false
+          },
+          {
+            "text": "The PEP logs the request and grants immediately",
+            "isCorrect": false
+          },
+          {
+            "text": "The obligation is stored in the policy file for later",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "An approval obligation becomes a workflow gate: decision → obligation → approval queue → time-bound release. This is how XACML obligations (Lesson 10) become JIT approval flows.",
+        "difficulty": 2,
+        "concept": "Obligations as Approvals"
+      }
+    ]
+  },
+  "animation": {
+    "type": "policy-flow",
+    "title": "Request → Obligation → Approval",
+    "description": "Step a privileged request through the decision and the obligation gate",
+    "controls": [
+      "flowPrev",
+      "flowNext"
+    ]
+  }
+}

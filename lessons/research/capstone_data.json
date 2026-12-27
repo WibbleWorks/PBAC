@@ -3,7 +3,7 @@
   "title": "Capstone: Govern the Data Plane",
   "subtitle": "Tag-driven masking + row filters, Immuta-style",
   "level": "research",
-  "number": 26,
+  "number": 32,
   "estimatedTime": 480,
   "difficulty": 5,
   "prerequisites": [

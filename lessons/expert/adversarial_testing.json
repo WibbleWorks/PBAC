@@ -1,0 +1,246 @@
+{
+  "id": "adversarial_testing",
+  "title": "Adversarial Authorization Testing",
+  "subtitle": "BOLA hunting, authorization matrices, revocation propagation, fail-open probes",
+  "level": "expert",
+  "number": 26,
+  "estimatedTime": 60,
+  "difficulty": 4,
+  "prerequisites": [
+    "testing_verification"
+  ],
+  "content": "\n            <div class=\"lesson-section\">\n                <h3>🎯 Builder Lens vs Attacker Lens</h3>\n                <p>Lesson 25 proved the policy does what you wrote. This lesson tries to break it: the questions are <em>whose object can I reach</em>, <em>which cell of the matrix fails</em>, <em>what happens when the PDP dies</em>. Only run these techniques against systems you own or have written authorization to test — and use dedicated test accounts, never production data.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🔎 BOLA/IDOR Hunting</h3>\n                <ol>\n                    <li>Create two test accounts in <em>different tenants</em> (A and B) and one resource owned by each.</li>\n                    <li>Intercept requests with a proxy (Burp, ZAP): capture A's request for <code>/api/invoices/{id}</code>, replay it authenticated as B with A's object id.</li>\n                    <li>Also try forced browsing (predictable/sequential ids; ids harvested from other responses), method swaps (GET→DELETE), and list endpoints that leak object ids.</li>\n                    <li>Any <strong>200 with another tenant's data</strong> is a BOLA finding — the handler checked login, not ownership. Automated helpers (e.g. authorization-aware proxy extensions) can replay every request with each test identity.</li>\n                </ol>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🧮 Authorization Matrix Testing</h3>\n                <p>Build the grid <strong>users/roles × endpoints</strong> (or resources × actions), put the expected verdict in every cell, and let a script log in as each test identity, call each endpoint, and compare the actual status to the expectation. Run the matrix in CI (staging) on every policy or route change — it is the regression suite the rest of the course keeps asking for, expressed adversarially. A single unexpected 200 is a failure.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🎲 Decision Fuzzing</h3>\n                <p>Feed the PDP hostile input shapes and require <strong>DENY or an explicit error-handled deny</strong>, never an allow and never a crash: missing claims, wrong types (an array where a string is expected), unknown roles, null/empty tenant, unicode homoglyphs, oversized strings. Property: <em>any</em> input the policy did not anticipate must resolve to deny (Lesson 4's default-deny, fuzzed).</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>⏱️ Revocation Propagation Testing</h3>\n                <p>Grant → confirm ALLOW → <strong>revoke</strong> → immediately re-check via every enforcement path. The time between the revoke and the first DENY is your revocation lag — every layer of caching (PDP cache, sidecar, gateway, session) contributes. Lesson 14's OpenFGA cache-key collision advisories are the hardware version of the same question: <em>does a cached decision expire when its inputs change?</em> Also test attribute changes (role removed from the IdP) and permission changes on tuples, not only explicit revokes.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🔌 Fail-Open Probing</h3>\n                <p>In staging, deliberately break the PDP path and watch the verdict: kill the PDP process, add latency beyond the timeout, return a malformed/500 response, and use an unknown input shape. Expected in every case: <strong>DENY + alert</strong>. Check the config knobs this course named: Envoy <code>failure_mode_allow: false</code>, middleware's fail-open env flags, admission webhook <code>failurePolicy</code>, and exception handling around PDP client calls. A probe that returns 200 while the PDP is down is a critical finding — file it like a breach.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>⚠️ Critical Review Notes</h3>\n                <ul>\n                    <li><strong>Authorized scope and safe data:</strong> written permission, test accounts, synthetic records; clean up test grants afterwards.</li>\n                    <li><strong>The matrix is a product, not a script:</strong> keep the expected-verdict table in the repo next to the policies; every incident adds a row.</li>\n                    <li><strong>Revocation lag is a budget:</strong> measure it and write it down (e.g. \"revoke → deny ≤ 5 s\"); the rubric of \"caches are fast\" is not a number.</li>\n                    <li><strong>Fail-open probing is not a DoS test:</strong> use a staging PDP you control; do not blackhole production authorization.</li>\n                </ul>\n            </div>\n            \n            <div class=\"lesson-section\" style=\"background: rgba(139, 92, 246, 0.08); border-left: 4px solid var(--ai-purple); padding: 0.75rem 1rem; border-radius: 4px;\">\n                <strong>🎮 Try it in the Policy Lab →</strong> Use the broken-policy gym to warm up: pick the flaw, then reason about the exploit request you would replay in the matrix. Use the controls under the canvas to switch scenarios and watch the verdict change.\n            </div>\n        \n        ",
+  "concepts": [
+    "BOLA/IDOR Hunting",
+    "Authorization Matrix Testing",
+    "Decision Fuzzing",
+    "Revocation Propagation Testing",
+    "Fail-Open Probing"
+  ],
+  "quiz": {
+    "id": "adversarial_testing_quiz",
+    "title": "Adversarial Authorization Testing Quiz",
+    "passingScore": 60,
+    "sampleSize": 5,
+    "timeLimit": 420,
+    "questions": [
+      {
+        "id": "q1",
+        "type": "multiple-choice",
+        "question": "What is the core move in BOLA/IDOR hunting?",
+        "options": [
+          {
+            "text": "Replay a request authenticated as tenant B but carrying tenant A's object id and check for a 200 with A's data",
+            "isCorrect": true
+          },
+          {
+            "text": "Send malformed JSON until the server returns 500",
+            "isCorrect": false
+          },
+          {
+            "text": "Guess admin passwords",
+            "isCorrect": false
+          },
+          {
+            "text": "Check the TLS certificate chain",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Two test accounts in different tenants + a proxy is the canonical BOLA test: authenticated for B, referencing A's object. A 200 with A's data means ownership was never checked.",
+        "difficulty": 2,
+        "concept": "BOLA/IDOR Hunting"
+      },
+      {
+        "id": "q2",
+        "type": "multiple-choice",
+        "question": "An authorization matrix test is best described as:",
+        "options": [
+          {
+            "text": "A users/roles × endpoints grid of expected verdicts, scripted and run in CI on every policy or route change",
+            "isCorrect": true
+          },
+          {
+            "text": "A list of allow tests kept in a spreadsheet",
+            "isCorrect": false
+          },
+          {
+            "text": "A load test for the PDP",
+            "isCorrect": false
+          },
+          {
+            "text": "A screenshot review of the admin UI",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "The matrix puts the expected verdict in every cell; each test identity calls each endpoint and the actual status is compared. It is the regression suite expressed adversarially.",
+        "difficulty": 2,
+        "concept": "Authorization Matrix Testing"
+      },
+      {
+        "id": "q3",
+        "type": "multiple-choice",
+        "question": "When fuzzing the PDP with malformed input (missing claims, wrong types, unknown roles), what is the required outcome?",
+        "options": [
+          {
+            "text": "DENY (or an explicit error-handled deny) — never allow, never an unhandled crash",
+            "isCorrect": true
+          },
+          {
+            "text": "Allow with a warning log",
+            "isCorrect": false
+          },
+          {
+            "text": "Undefined so the caller decides",
+            "isCorrect": false
+          },
+          {
+            "text": "HTTP 500 is acceptable error handling",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Default-deny fuzzed: any input the policy did not anticipate must resolve to deny. An unhandled exception that skips enforcement is fail-open by accident.",
+        "difficulty": 2,
+        "concept": "Decision Fuzzing"
+      },
+      {
+        "id": "q4",
+        "type": "multiple-choice",
+        "question": "How do you measure revocation propagation?",
+        "options": [
+          {
+            "text": "Grant → confirm ALLOW → revoke → immediately re-check via every enforcement path and record the lag until the first DENY",
+            "isCorrect": true
+          },
+          {
+            "text": "Read the cache TTL setting from the config file",
+            "isCorrect": false
+          },
+          {
+            "text": "Delete the user's session and call it done",
+            "isCorrect": false
+          },
+          {
+            "text": "Wait a day and check logs",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Revocation lag is an empirical number covering PDP cache, sidecar, gateway and session layers. The OpenFGA cache-key advisories show even engine caches can return a stale or wrong verdict.",
+        "difficulty": 2,
+        "concept": "Revocation Propagation Testing"
+      },
+      {
+        "id": "q5",
+        "type": "multiple-choice",
+        "question": "Why is an attribute change (role removed in the IdP) also a revocation-propagation test?",
+        "options": [
+          {
+            "text": "Decisions read attributes from PIPs/caches — a stale attribute keeps granting after the source changed",
+            "isCorrect": true
+          },
+          {
+            "text": "Attribute changes invalidate JWTs automatically",
+            "isCorrect": false
+          },
+          {
+            "text": "Attributes are only read at login",
+            "isCorrect": false
+          },
+          {
+            "text": "It is not — only explicit revokes matter",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Revoking a role is a change to an attribute source (PIP). If decisions use cached attributes or long-lived tokens, the old grant lingers until refresh.",
+        "difficulty": 3,
+        "concept": "Revocation Propagation Testing"
+      },
+      {
+        "id": "q6",
+        "type": "multiple-choice",
+        "question": "In staging you stop the PDP process and re-send an authorized request. Which result is the correct one?",
+        "options": [
+          {
+            "text": "DENY with an alert — the fail-closed behaviour this course teaches",
+            "isCorrect": true
+          },
+          {
+            "text": "ALLOW so users are not affected",
+            "isCorrect": false
+          },
+          {
+            "text": "ALLOW when the request is a GET",
+            "isCorrect": false
+          },
+          {
+            "text": "Hang until the PDP restarts",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Fail-open probing: killing the PDP must yield deny + alert (Envoy failure_mode_allow: false, enable-for-fail-open flags off, deny-on-timeout). A 200 while the PDP is down is a critical finding.",
+        "difficulty": 2,
+        "concept": "Fail-Open Probing"
+      },
+      {
+        "id": "q7",
+        "type": "multiple-choice",
+        "question": "Which config knob is a fail-open smell revealed by probing?",
+        "options": [
+          {
+            "text": "An admission webhook failurePolicy: Ignore, or failure_mode_allow: true on an ext_authz filter",
+            "isCorrect": true
+          },
+          {
+            "text": "A short PDP timeout",
+            "isCorrect": false
+          },
+          {
+            "text": "A deny-by-default policy",
+            "isCorrect": false
+          },
+          {
+            "text": "TLS between the PEP and PDP",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Probing reveals the configured failure posture: webhook failurePolicy and gateway ext_authz failure flags decide what happens when the PDP is unreachable. Fail-open settings are the target finding.",
+        "difficulty": 2,
+        "concept": "Fail-Open Probing"
+      },
+      {
+        "id": "q8",
+        "type": "multiple-choice",
+        "question": "Which is true about running adversarial tests?",
+        "options": [
+          {
+            "text": "Only against systems you own or have written authorization to test, using test accounts and synthetic data",
+            "isCorrect": true
+          },
+          {
+            "text": "Any internet-facing API can be tested at will",
+            "isCorrect": false
+          },
+          {
+            "text": "Testing production with real customer records is required",
+            "isCorrect": false
+          },
+          {
+            "text": "Authorization does not matter for GET requests",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Scope and authorization are preconditions: written permission, test tenants, synthetic records, cleanup. Everything else in the lesson assumes it.",
+        "difficulty": 1,
+        "concept": "BOLA/IDOR Hunting"
+      }
+    ]
+  },
+  "animation": {
+    "type": "policy-gym",
+    "title": "Broken Policy Warm-up",
+    "description": "Find the flaw, then imagine the exploit request you would replay in the matrix",
+    "controls": [
+      "setGymScenario",
+      "setGymChoice"
+    ]
+  }
+}

@@ -3,7 +3,7 @@
   "title": "Enforcement Architecture",
   "subtitle": "Sidecar, gateway, middleware — latency and failure budgets",
   "level": "expert",
-  "number": 21,
+  "number": 23,
   "estimatedTime": 70,
   "difficulty": 4,
   "prerequisites": [
