@@ -1126,6 +1126,15 @@ opa build -b ./policies -o bundle.tar.gz   # ship one artifact
                     <li><strong>Cache carefully:</strong> the Keycloak-middleware pattern caches decisions ~5s with <code>OPA_FAIL_OPEN=false</code>. Cache keys must include tenant + roles + resource, or you will serve alice's verdict to bob.</li>
                 </ul>
             </div>
+
+            <div class="lesson-section">
+                <h3>🔁 Policy GitOps, Shadow Mode, and Decision-Log Pipelines</h3>
+                <ul>
+                    <li><strong>Policy GitOps:</strong> the bundle is built from Git by CI and served by a bundle server (or object store); config sync tooling (Argo CD / Flux) delivers sidecar and bundle-server config. Nobody edits a running bundle by hand — Git is the source of truth and rollback is a revert.</li>
+                    <li><strong>Shadow (observe-only) rollout:</strong> ship the new policy in log-only mode first — decisions are recorded and compared against the old system without being enforced. Disagreements are your spec (Lesson 27 applies this at estate scale).</li>
+                    <li><strong>Decision logs to SIEM/OTel:</strong> stream decision logs into your observability pipeline (OTel collector → SIEM); mask PII fields at the source (the Lesson 5 audit trail becomes a leak otherwise); sample high-volume allows — never drop denies.</li>
+                </ul>
+            </div>
             ${renderPolicyLab('Compare sidecar vs gateway vs middleware latency and failure posture.')}
             <div class="lesson-section"><p><strong>Choosing between these?</strong> Lesson 23 is the decision reference — it compares the three patterns on latency, blast radius, and code-change budget. This lesson is the setup; that lesson is the choice.</p></div>
         `,
@@ -1488,6 +1497,7 @@ forbid (
 // (confirm flags with 'cedar authorize --help' for your pinned CLI)`, 'json', 'IsAuthorized request: principal/action/resource/context + entities')}
                 <ul>
                     <li><strong>Policy stores version everything;</strong> schema validation runs at write time — bad policies are rejected, not deployed.</li>
+                    <li><strong>AVP keeps moving:</strong> as of 2026 AVP aligned with Cedar 4.5 and added multiple namespaces (May 2026) — one policy store can organise policies per namespace. The CLI in <code>versions.js</code> tracks upstream Cedar 4.16; the managed service lags the open-source engine, so verify a policy/schema feature against AVP's supported Cedar version before relying on it.</li>
                     <li><strong>Honest costs:</strong> per-request pricing + network hop + AWS coupling. Exit path: Cedar is open-source — the same policies run in the embedded engine (must keep entity feeds portable).</li>
                 </ul>
             </div>
@@ -1655,6 +1665,7 @@ condition office_hours(ip: string, now: string) {
 //   context: { ip: "10.0.4.12", now: "10:15" },
 //   contextual_tuples: [])  -> condition gates the direct grant`, 'openfga', 'Condition + context: time/IP gating needs model conditions, not just tuples')}
                 <p>And do not rely on the playground for this path: integration-test time/IP-gated checks against a real server.</p>
+                <p><strong>Direction of travel:</strong> OpenFGA's experimental <em>dynamic conditions</em> attach CEL expressions directly to tuples — the same CEL family as Kubernetes VAP (Lesson 15) and GCP IAM conditions (Lesson 18). Treat it as experimental: verify against your pinned server version (<code>versions.js</code>) before designing around it.</p>
             </div>
 
             <div class="lesson-section">
@@ -3469,6 +3480,11 @@ GRANT SELECT (id, title) ON docs TO analyst;`, 'sql', 'Postgres RLS: default-den
             <div class="lesson-section">
                 <h3>🪜 Choosing (Decision Tree)</h3>
                 <p><strong>Zero code-change mandate?</strong> sidecar/gateway. <strong>Per-route permission vocabulary?</strong> middleware route table. <strong>Sub-5ms p99?</strong> in-process/embedded or fully-keyed cache. <strong>Multi-team gateway already?</strong> ext_authz filter reuses it. All three can front the same OPA/Cedar policies — pattern and policy are independent choices.</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>🌐 A Fourth Plane: ZTNA / Identity-Aware Proxy</h3>
+                <p>BeyondCorp lineage: put the enforcement point in front of the whole application rather than inside its code — Cloudflare Access, Google Identity-Aware Proxy (IAP), Tailscale, Teleport. The identity-aware proxy authenticates the user and applies a policy at the network edge before any request reaches the app. It is a strong fit for internal tools and a zero-trust replacement for VPN; it is also <em>coarse-grained</em> — it decides "this user may reach this app", not "this user may read invoice 1235" (Lesson 1's BOLA). Ownership and per-object rules still need a PDP inside the app or at the API gateway.</p>
             </div>
             ${renderPolicyLab('Compare the three patterns on flow, latency, and single-point-of-failure.')}
         `,

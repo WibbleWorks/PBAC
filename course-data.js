@@ -39,11 +39,12 @@ const COURSE_DATA = {
                         </div>
 
                         <div class="lesson-section">
-                            <h3>💥 Three Real Breach Shapes</h3>
+                            <h3>💥 Real Breach Shapes</h3>
                             <ul>
                                 <li><strong>Broken object-level authorization (BOLA/IDOR):</strong> <code>GET /invoices/1234</code> returns any invoice when the id is guessed, because the handler checks login but never checks ownership. OWASP API #1 year after year.</li>
                                 <li><strong>Tenant leakage:</strong> an analyst for tenant A reads tenant B's rows because the query forgot <code>WHERE tenant_id = ?</code>. One missing predicate, full cross-customer exposure.</li>
                                 <li><strong>Fail-open defaults:</strong> an authorizer that returns ALLOW when the policy engine is unreachable, misconfigured, or the input shape is unexpected. Deny must be the default.</li>
+                                <li><strong>Agent/tool-chain leakage (the 2026 variant):</strong> an AI agent calls a tool with broad credentials and retrieves another tenant's data — the authorization failure lives in the tool's identity and the retrieval path (Lessons 24, 29, 30), not in the prompt.</li>
                             </ul>
                         </div>
 
@@ -742,6 +743,11 @@ const COURSE_DATA = {
                                 <li>No owner for policy content → a PDP without maintained policy is shelfware with latency.</li>
                                 <li>Latency budget under ~5ms p99 with no cache tolerance → decide locally or cache decisions; measure first.</li>
                             </ul>
+                        </div>
+
+                        <div class="lesson-section">
+                            <h3>🧾 Access-Review Tooling (Least Privilege Is a Process)</h3>
+                            <p>The review loop has tooling at every scale: <strong>IGA suites</strong> (SailPoint, Saviynt) run enterprise access certifications and SoD analysis; the clouds ship their own — <strong>AWS IAM Access Analyzer</strong> unused-access findings (Lesson 17), <strong>GCP Policy Intelligence</strong> role recommendations, <strong>Azure Access Reviews</strong>. Pick per scale; the review loop matters more than the brand.</p>
                         </div>
                     `,
 
