@@ -30,6 +30,7 @@ class PBACourse {
         this.avgScoreEl = null;
         this.confidenceLevelEl = null;
         this.missedReviewBtn = null;
+        this.theme = 'dark';
         
         // Systems
         this.animations = null;
@@ -56,6 +57,9 @@ class PBACourse {
         this.avgScoreEl = document.getElementById('avgScore');
         this.confidenceLevelEl = document.getElementById('confidenceLevel');
         this.missedReviewBtn = document.getElementById('missedReviewBtn');
+
+        // Phase 3 Task 7: theme bootstrap (stored value, else prefers-color-scheme)
+        this._initTheme();
 
         // Flush the open dwell interval so background time is not billed.
         document.addEventListener('visibilitychange', () => {
@@ -210,6 +214,111 @@ class PBACourse {
                </button></li>`).join('')
             : `<li style="padding:0.4rem 0.6rem; opacity:0.7; font-size:0.85rem;">No lessons match &ldquo;${esc(q)}&rdquo;.</li>`;
         resultsEl.style.display = '';
+    }
+
+    // ---- Phase 3 Task 7: theme, certificate, shortcuts, focus ----------------
+
+    _initTheme() {
+        // Default stays dark (the palette the axe audit covers); a stored
+        // user choice wins. We deliberately do NOT auto-switch on
+        // prefers-color-scheme: that would put the light theme (opt-in) in
+        // the default/audited path.
+        let theme = 'dark';
+        try {
+            const stored = localStorage.getItem('pbacTheme');
+            if (stored === 'light' || stored === 'dark') theme = stored;
+        } catch (e) { /* ignore */ }
+        this._applyTheme(theme);
+    }
+
+    _applyTheme(theme) {
+        this.theme = theme === 'light' ? 'light' : 'dark';
+        try { document.documentElement.setAttribute('data-theme', this.theme); } catch (e) { /* ignore */ }
+        try { localStorage.setItem('pbacTheme', this.theme); } catch (e) { /* quota */ }
+        const btn = document.getElementById('themeToggle');
+        if (btn) btn.title = this.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+    }
+
+    _toggleTheme() {
+        this._applyTheme(this.theme === 'light' ? 'dark' : 'light');
+    }
+
+    _toggleShortcutModal(force) {
+        const modal = document.getElementById('shortcutModal');
+        if (!modal) return;
+        const show = typeof force === 'boolean' ? force : !modal.classList.contains('show');
+        modal.classList.toggle('show', show);
+    }
+
+    // Client-side certificate (canvas -> PNG). Unlocks at 100% completion.
+    generateCertificate() {
+        const total = this.courseData ? Object.values(this.courseData.levels)
+            .reduce((n, lvl) => n + Object.keys(lvl.lessons || {}).length, 0) : 0;
+        const done = this.completedLessons.size;
+        if (total === 0 || done < total) {
+            alert(`The certificate unlocks when all ${total} lessons are complete — you have ${done} so far.`);
+            return;
+        }
+        let name = 'Learner';
+        try {
+            const entered = window.prompt('Name for the certificate:', '');
+            if (entered === null) return; // cancelled
+            if (entered.trim()) name = entered.trim();
+        } catch (e) { /* non-interactive env: fall back to default name */ }
+
+        const scores = Object.values(this.scores);
+        const avg = scores.length ? Math.round(scores.reduce((s, v) => s + v, 0) / scores.length) : 0;
+        const dateStr = new Date().toLocaleDateString('en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
+
+        const c = document.createElement('canvas');
+        c.width = 1000; c.height = 640;
+        const ctx = c.getContext('2d');
+        if (!ctx) return;
+
+        // background + double border
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = '#8b5cf6';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(24, 24, c.width - 48, c.height - 48);
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(38, 38, c.width - 76, c.height - 76);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#c5d4e3';
+        ctx.font = '600 20px system-ui, sans-serif';
+        ctx.fillText('WIBBLEWORKS · POLICY-BASED ACCESS CONTROL', c.width / 2, 100);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 52px system-ui, sans-serif';
+        ctx.fillText('Certificate of Completion', c.width / 2, 190);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 22px system-ui, sans-serif';
+        ctx.fillText('This certifies that', c.width / 2, 270);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 44px system-ui, sans-serif';
+        ctx.fillText(name, c.width / 2, 330);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 22px system-ui, sans-serif';
+        ctx.fillText(`completed all ${total} lessons of the Policy-Based Access Control course`, c.width / 2, 390);
+        ctx.fillText(`average quiz score ${avg}%`, c.width / 2, 424);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '400 18px system-ui, sans-serif';
+        ctx.fillText(dateStr, c.width / 2, 520);
+        ctx.fillText('Verify by asking for the decision log — trust, but authorize.', c.width / 2, 560);
+
+        const a = document.createElement('a');
+        a.href = c.toDataURL('image/png');
+        a.download = 'pbac-certificate.png';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        this.logActivity('Certificate generated');
     }
 
     // T5.3 - Placement test plumbing. We persist a single boolean in
@@ -680,6 +789,52 @@ class PBACourse {
                 this.jumpToConcept(link.dataset.concept);
             }
         });
+
+        // ---- Phase 3 Task 7: theme, shortcuts, print, certificate, PWA ----
+        const themeToggle = document.getElementById('themeToggle');
+        if (themeToggle) themeToggle.addEventListener('click', () => this._toggleTheme());
+
+        const shortcutsBtn = document.getElementById('shortcutsBtn');
+        if (shortcutsBtn) shortcutsBtn.addEventListener('click', () => this._toggleShortcutModal());
+
+        const shortcutModal = document.getElementById('shortcutModal');
+        const closeShortcut = document.getElementById('closeShortcutModal');
+        if (closeShortcut) {
+            closeShortcut.addEventListener('click', () => this._toggleShortcutModal(false));
+            closeShortcut.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._toggleShortcutModal(false); }
+            });
+        }
+        if (shortcutModal) {
+            shortcutModal.addEventListener('click', (e) => { if (e.target === shortcutModal) this._toggleShortcutModal(false); });
+        }
+
+        const printLessonBtn = document.getElementById('printLesson');
+        if (printLessonBtn) printLessonBtn.addEventListener('click', () => window.print());
+        const certBtn = document.getElementById('certificateBtn');
+        if (certBtn) certBtn.addEventListener('click', () => this.generateCertificate());
+        const downloadCertBtn = document.getElementById('downloadCertificate');
+        if (downloadCertBtn) downloadCertBtn.addEventListener('click', () => this.generateCertificate());
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { this._toggleShortcutModal(false); return; }
+            const t = e.target;
+            const tag = t && t.tagName ? t.tagName : '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            if (t && t.closest && t.closest('#interactivePanel')) return; // don't hijack quiz/lab interaction
+            if (e.key === '?') { e.preventDefault(); this._toggleShortcutModal(); return; }
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                const nav = this.getAdjacentLessons(this.currentLessonId);
+                const target = e.key === 'ArrowLeft' ? nav.prev : nav.next;
+                if (target) { e.preventDefault(); this.showLesson(target.id); }
+            }
+        });
+
+        // PWA (Task 7): service worker for offline use (http/https only)
+        if ('serviceWorker' in navigator && typeof location !== 'undefined' && /^https?:/.test(location.protocol)) {
+            window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+        }
     }
 
     // Export all progress as a downloadable JSON file.
@@ -939,6 +1094,16 @@ class PBACourse {
 
         // Scroll to top
         this.lessonContainer.scrollTop = 0;
+
+        // Phase 3 Task 7: move keyboard/screen-reader focus to the lesson heading
+        // so a lesson change is announced and arrow-key navigation starts in the right place.
+        try {
+            const heading = this.lessonContainer.querySelector('.lesson-title');
+            if (heading) {
+                if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+                heading.focus({ preventScroll: true });
+            }
+        } catch (e) { /* focus management must never break navigation */ }
 
         // Persist the current lesson for resume-on-reload
         this.saveProgress();

@@ -25,7 +25,7 @@ jobs:
       - name: node --check on all source
         run: |
           set -e
-          for f in versions.js pbac-animations.js quiz-system.js course-data.js practical-examples.js main.js; do
+          for f in versions.js pbac-animations.js quiz-system.js course-data.js practical-examples.js main.js sw.js; do
             node --check "$f" && echo "OK: $f"
           done
           for f in scripts/*.mjs scripts/*.js tests/*.mjs; do

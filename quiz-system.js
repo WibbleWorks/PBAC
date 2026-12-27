@@ -23,6 +23,10 @@ class QuizSystem {
         // while preventing memorization by position.
         this.questionOrder = [];
         this.optionOrder = []; // array of maps, indexed by display position
+        this.orderState = [];
+        this.questionTimes = [];
+        this._shownIdx = null;
+        this._shownAt = null;
 
         // Learning analytics (aggregate only, no PII): capped history of quiz
         // attempts with per-question outcomes, for difficulty calibration.
@@ -202,7 +206,7 @@ class QuizSystem {
 
     // Phase 3 Task 6: flush elapsed time into the previously shown question.
     _flushQuestionTime() {
-        if (this._shownAt !== null && this._shownIdx !== null && this._shownIdx < this.questionTimes.length) {
+        if (this._shownAt !== null && this._shownIdx !== null && this.questionTimes && this._shownIdx < this.questionTimes.length) {
             this.questionTimes[this._shownIdx] += Date.now() - this._shownAt;
         }
         this._shownAt = null;
