@@ -1109,3 +1109,109 @@ body {
         max-height: none;
     }
 }
+
+/* ============================================================
+   Phase 3 Task 7 — theme toggle (light override) + print styles
+   ============================================================ */
+
+/* Light theme: override the CSS variables used across the shell. The toggle
+   sets <html data-theme="light|dark"> (main.js _applyTheme). */
+html[data-theme="light"] {
+    color-scheme: light;
+    --primary-bg: #f1f5f9;
+    --secondary-bg: #ffffff;
+    --surface-color: #e2e8f0;
+    --surface-light: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #475569;
+    --text-inverse: #ffffff;
+    --border-color: #94a3b8;
+    --border-light: #64748b;
+    --code-bg: #f1f5f9;
+}
+
+html[data-theme="light"] body {
+    background: var(--primary-bg);
+    color: var(--text-primary);
+}
+
+/* Light-theme contrast overrides for elements that use hard-coded dark-theme
+   colours (pastel level badges, the path badge inline style). */
+html[data-theme="light"] .level-badge.beginner { color: #065f46; }
+html[data-theme="light"] .level-badge.intermediate { color: #1e40af; }
+html[data-theme="light"] .level-badge.advanced { color: #5b21b6; }
+html[data-theme="light"] .level-badge.expert { color: #9a3412; }
+html[data-theme="light"] .level-badge.research { color: #991b1b; }
+html[data-theme="light"] #pathBadge { color: #0f172a !important; }
+html[data-theme="light"] .content-area a,
+html[data-theme="light"] .lesson-content a,
+html[data-theme="light"] .lab-output a,
+html[data-theme="light"] .lesson-content summary,
+html[data-theme="light"] .cloud-guide summary { color: #1d4ed8; }
+html[data-theme="light"] .stat-value { color: #1d4ed8; }
+
+/* Print: hide chrome, flatten layout, let the lesson flow across pages. */
+@media print {
+    .course-header,
+    .sidebar,
+    .interactive-panel,
+    .lesson-nav-buttons,
+    .skip-link,
+    .modal,
+    .btn-small,
+    .btn-primary,
+    .btn-secondary {
+        display: none !important;
+    }
+
+    html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+
+    .course-container,
+    .main-content {
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    .content-area,
+    .lesson-container {
+        width: 100% !important;
+        max-width: none !important;
+        max-height: none !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .lesson-section,
+    .code-example,
+    .code-example pre,
+    pre,
+    code {
+        color: #000000 !important;
+        background: #ffffff !important;
+        border-color: #999999 !important;
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+    }
+
+    .content-area a,
+    .content-area a:hover,
+    .content-area a:focus {
+        color: #000000 !important;
+        text-decoration: underline !important;
+    }
+
+    h1, h2, h3 {
+        break-after: avoid;
+    }
+
+    .lesson-section {
+        break-inside: avoid-page;
+    }
+}

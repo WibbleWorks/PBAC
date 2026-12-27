@@ -1,8 +1,8 @@
 # Policy-Based Access Control Course
 
-An interactive, browser-based PBAC course covering authorization foundations, OPA/Rego, Cedar, OpenFGA, XACML/ALFA, cloud IAM (AWS/GCP/Azure), Immuta, PlainID, K8s authorization, CI policy gates, data filtering, enforcement architecture, and two build-and-defend capstones. Same framework as the GenAI and Quantum courses (static shell + adaptive quizzes + canvas Policy Lab); 26 lessons; 216-question bank (8–11 per lesson, 5 sampled per attempt); 2 capstone projects with rubrics.
+An interactive, browser-based PBAC course covering authorization foundations, OPA/Rego, Cedar, OpenFGA, XACML/ALFA, cloud IAM (AWS/GCP/Azure), Immuta, PlainID, K8s authorization, CI policy gates, data filtering, enforcement architecture, and two build-and-defend capstones. Same framework as the GenAI and Quantum courses (static shell + adaptive quizzes + canvas Policy Lab); 32 lessons; 267-question bank (8–11 per lesson, 5 sampled per attempt); 2 capstone projects with rubrics.
 
-> **Status:** 26 lessons across 5 levels, 216 quiz questions in banks (8–11 per lesson, 5 sampled per attempt, shuffled with review mode + spaced-repetition missed-question queue), 2 capstones with rubrics, 8 Policy Lab visualizers. Every vendor example critically reviewed against official docs (Sept 2026; currency re-verified Dec 2026 — see `docs/VERIFY-2026-12.md`) plus real-world GitHub repos. Version pins live in `versions.js` (single source of truth) and are freshness-gated in CI.
+> **Status:** 32 lessons across 5 levels, 267 quiz questions in banks (8–11 per lesson, 5 sampled per attempt, shuffled with review mode + spaced-repetition missed-question queue; multiple-choice, multi-select and ordering question types), 2 capstones with rubrics, 9 Policy Lab visualizers (including a broken-policy gym), glossary, notes, theme toggle, certificate, print/offline PWA. Every vendor example critically reviewed against official docs (Sept 2026; currency re-verified Dec 2026 — see `docs/VERIFY-2026-12.md`) plus real-world GitHub repos. Version pins live in `versions.js` (single source of truth) and are freshness-gated in CI.
 
 ## Course Overview
 
@@ -33,16 +33,22 @@ An interactive, browser-based PBAC course covering authorization foundations, OP
 18. Cloud IAM II: GCP/Azure & the PBAC Gap (roles + CEL conditions, hybrid pattern)
 19. Immuta Data Policies (subscription vs data, masking, guardrails)
 20. PlainID Enterprise Policies (WHO/WHAT/WHEN, PDP APIs)
+21. Data-Platform Native Authorization I: Warehouse Engines (Snowflake, Unity Catalog, Postgres RLS)
+22. Data-Platform Native Authorization II: Lake, BigQuery & BI (Lake Formation, policy tags, authorized views/datasets, BI RLS)
 
 **Level 4: Architecture & Operations** (Expert)
-21. Enforcement Architecture (sidecar/gateway/middleware)
-22. Testing and Verification (suites, diffs, CI gates)
-23. Migrating RBAC to PBAC (strangler pattern)
+23. Enforcement Architecture (sidecar/gateway/middleware)
+24. Workload & Non-Human Identity (SPIFFE/SPIRE, workload federation, token exchange, confused deputy)
+25. Testing and Verification (suites, diffs, CI gates)
+26. Adversarial Authorization Testing (BOLA hunting, authZ matrices, revocation, fail-open probes)
+27. Migrating RBAC to PBAC (strangler pattern)
+28. Elevated & Exceptional Access (JIT, approvals, break-glass, SoD, obligations)
 
 **Level 5: Frontier & Capstones** (Research)
-24. Authorizing AI Agents (3-gate pattern, MCP spec authZ, OWASP agentic taxonomy)
-25. Capstone: Secure an API Estate (with rubric)
-26. Capstone: Govern the Data Plane (with rubric)
+29. Authorizing AI Agents (3-gate pattern, MCP spec authZ, OWASP agentic taxonomy)
+30. Authorizing Retrieval: RAG & Vector Stores (pre-retrieval filtering, chunk ACLs, pgvector RLS)
+31. Capstone: Secure an API Estate (with rubric)
+32. Capstone: Govern the Data Plane (with rubric)
 
 ## Features
 
@@ -64,7 +70,7 @@ PBAC/
 ├── main.js                 # Course controller (PBAC-branded storage keys)
 ├── auth.js                 # Optional Supabase sync
 ├── docs/                   # CONTENT_MODEL.md + lesson.schema.json + COUNCIL_REVIEW.md
-├── lessons/                # JSON mirror of all 26 lessons (extracted, schema-validated, drift-checked in CI)
+├── lessons/                # JSON mirror of all 32 lessons (extracted, schema-validated, drift-checked in CI)
 ├── scripts/                # validate-lessons (+JSON mirror), extract-lessons, check-concept-coverage, lint-version-pinning
 └── tests/                  # smoke.mjs + a11y.mjs
 ```

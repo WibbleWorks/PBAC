@@ -1,0 +1,247 @@
+{
+  "id": "workload_identity",
+  "title": "Workload & Non-Human Identity",
+  "subtitle": "SPIFFE/SPIRE, workload identity federation, token exchange, confused deputy",
+  "level": "expert",
+  "number": 24,
+  "estimatedTime": 60,
+  "difficulty": 4,
+  "prerequisites": [
+    "rego_api_authz",
+    "architecture_patterns"
+  ],
+  "content": "\n            <div class=\"lesson-section\">\n                <h3>🤖 The Callers Are Not People</h3>\n                <p>Every lesson so far assumed a human subject with a JWT. In production the majority of callers are services, scheduled jobs and agents. The dominant anti-pattern is a <strong>long-lived static key</strong> (a service account password, an API key in an env var, a shared client secret): no expiry, no attestation, and a leak grants unlimited standing access. Workload identity is the fix — a non-human caller proves who it is with <em>short-lived, attested</em> credentials.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🪪 Workload Identity Federation + SPIFFE/SPIRE</h3>\n                <ul>\n                    <li><strong>Cloud workload identity federation:</strong> on EKS, <em>IRSA</em> (IAM Roles for Service Accounts) binds a Kubernetes service account to an IAM role via OIDC — pods receive short-lived STS credentials instead of static keys. GCP workload identity federation and Azure workload identity federation follow the same shape: an external workload exchanges its attested token for a cloud credential.</li>\n                    <li><strong>SPIFFE/SPIRE:</strong> SPIFFE gives every workload a stable identity — a URI like <code>spiffe://corp.example/payments/api</code>. SPIRE attests a workload (node attestation + workload attestation) and issues a short-lived <strong>SVID</strong> (X.509 or JWT) — the basis for mutual TLS between services with no shared secret to distribute or rotate.</li>\n                </ul>\n                \n            <div class=\"code-example\" style=\"margin: 1rem 0; border-left: 4px solid var(--ai-purple);\" data-code-id=\"pbac-cb-36\">\n                <div style=\"display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.5rem; background: var(--surface-light); border-radius: 4px 4px 0 0;\">\n                    <span style=\"font-size: 0.8rem; color: var(--text-muted);\">Workload identity: attested identities, short-lived credentials</span>\n                    <button class=\"btn-small\" onclick=\"pbacCopy('pbac-cb-36')\" aria-label=\"Copy code\" style=\"padding: 0.15rem 0.4rem; font-size: 0.75rem; background: var(--surface-color); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;\">📋 Copy</button>\n                </div>\n                <pre style=\"margin: 0; padding: 1rem; background: var(--code-bg); border-radius: 0 4px 4px 0; overflow-x: auto; font-size: 0.85rem;\" tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-text\"># Workload identity shapes (illustrative)\n# SPIFFE ID:   spiffe://&lt;trust-domain&gt;/&lt;workload path&gt;\n#              e.g. spiffe://corp.example/payments/api\n# SVID:        short-lived attested credential issued by SPIRE (X.509 or JWT)\n# mTLS:        service A presents its SVID certificate; service B verifies the\n#              SPIFFE ID of the peer — identity from attestation, not a shared key.\n# IRSA:        K8s service account -&gt; OIDC token -&gt; AWS STS AssumeRoleWithWebIdentity\n#              -&gt; short-lived credentials scoped to the bound IAM role.</code></pre>\n                <div id=\"pbac-cb-36\" class=\"code-source\" style=\"display:none;\"># Workload identity shapes (illustrative)\n# SPIFFE ID:   spiffe://&lt;trust-domain&gt;/&lt;workload path&gt;\n#              e.g. spiffe://corp.example/payments/api\n# SVID:        short-lived attested credential issued by SPIRE (X.509 or JWT)\n# mTLS:        service A presents its SVID certificate; service B verifies the\n#              SPIFFE ID of the peer — identity from attestation, not a shared key.\n# IRSA:        K8s service account -&gt; OIDC token -&gt; AWS STS AssumeRoleWithWebIdentity\n#              -&gt; short-lived credentials scoped to the bound IAM role.</div>\n            </div>\n        \n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🔄 Token Exchange (RFC 8693): Delegate Without Passing the Token Through</h3>\n                <ul>\n                    <li><strong>Client credentials</strong> give a service its <em>own</em> rights — the service itself is the subject.</li>\n                    <li><strong>Token exchange (RFC 8693)</strong> takes a caller's token and exchanges it at the authorization server for a new token scoped to the downstream audience — carrying both the original subject and the acting party (the <em>actor</em> claim). Delegation stays traceable, and the new token is narrower and audience-bound.</li>\n                    <li><strong>Impersonation</strong> grants the service full rights of the user with no evidence of the delegation — avoid it unless there is genuinely no alternative, and log it as its own identity.</li>\n                    <li><strong>Never pass the original token through</strong> to a downstream service: that is token passthrough, and a token minted for service A is an audience mismatch at service B (the same lesson as MCP audience binding, Lesson 29).</li>\n                </ul>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🕵️ The Confused Deputy</h3>\n                <p>A privileged service acts on behalf of a less-privileged caller — but checks <em>its own</em> permissions instead of the caller's. The classic: an export service with a broad storage role accepts <code>{tenant: \"t2\"}</code> from an analyst of tenant t1 and exports it, because the service token is allowed and nobody asked whether the <em>caller</em> may. Defenses: authorize the caller's principal and tenant at the service (not just the service token), exchange tokens with a target audience and narrowed scope, deny by default, and log both subject and actor.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🧹 Credential Hygiene for Workloads and Agents</h3>\n                <p>One identity per workload (never a shared service account), short TTLs with automatic rotation, token vaults (e.g. AWS Bedrock AgentCore Identity for agent credentials), no secrets in config or environment, egress scoping, and least-privilege permissions per workload. For agents: give the agent <strong>its own identity</strong> — not the human's token, not a long-lived key. The agent's clearance gates independently (multi-identity AND semantics, Lesson 29).</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>⚠️ Critical Review Notes</h3>\n                <ul>\n                    <li><strong>Attestation is the trust root:</strong> SPIRE node attestation and the OIDC trust policy are security-critical configuration. A mis-scoped trust policy lets any pod assume the role.</li>\n                    <li><strong>Audience restriction is not optional:</strong> a token minted for service A must not be accepted at service B — validate the audience on every hop.</li>\n                    <li><strong>Short TTLs mean retry logic:</strong> design for expiry and clock skew; cached tokens must be refreshed before they die.</li>\n                    <li><strong>Workload identity is authentication, not authorization:</strong> an SVID proves <em>which workload</em> is calling — the PDP still decides what it may do (this is the course's AuthN vs AuthZ lesson, applied to machines).</li>\n                </ul>\n            </div>\n            \n            <div class=\"lesson-section\" style=\"background: rgba(139, 92, 246, 0.08); border-left: 4px solid var(--ai-purple); padding: 0.75rem 1rem; border-radius: 4px;\">\n                <strong>🎮 Try it in the Policy Lab →</strong> Step through the request lifecycle: the workload identity is the subject in the PEP → PDP query, exactly like a human JWT. Use the controls under the canvas to switch scenarios and watch the verdict change.\n            </div>\n        \n        ",
+  "concepts": [
+    "Workload Identity",
+    "SPIFFE/SPIRE",
+    "Token Exchange (RFC 8693)",
+    "Confused Deputy",
+    "Credential Hygiene"
+  ],
+  "quiz": {
+    "id": "workload_identity_quiz",
+    "title": "Workload Identity Quiz",
+    "passingScore": 60,
+    "sampleSize": 5,
+    "timeLimit": 420,
+    "questions": [
+      {
+        "id": "q1",
+        "type": "multiple-choice",
+        "question": "Why are long-lived static API keys a poor identity for a service?",
+        "options": [
+          {
+            "text": "No expiry and no attestation — a leak grants unlimited standing access; short-lived attested credentials are preferred",
+            "isCorrect": true
+          },
+          {
+            "text": "They are slower than certificates",
+            "isCorrect": false
+          },
+          {
+            "text": "They cannot be rotated at all",
+            "isCorrect": false
+          },
+          {
+            "text": "They only work for human users",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "The anti-pattern is standing access from a static secret. Workload identity replaces it with short-lived, attested credentials that expire and are bound to the workload.",
+        "difficulty": 1,
+        "concept": "Workload Identity"
+      },
+      {
+        "id": "q2",
+        "type": "multiple-choice",
+        "question": "Which is a valid SPIFFE ID?",
+        "options": [
+          {
+            "text": "spiffe://corp.example/payments/api",
+            "isCorrect": true
+          },
+          {
+            "text": "user@corp.example",
+            "isCorrect": false
+          },
+          {
+            "text": "corp.example/payments/api",
+            "isCorrect": false
+          },
+          {
+            "text": "spiffe://payments-api-key",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "A SPIFFE ID is a URI with a trust domain and a path: spiffe://trust-domain/path. It identifies the workload, not a host or a secret.",
+        "difficulty": 1,
+        "concept": "SPIFFE/SPIRE"
+      },
+      {
+        "id": "q3",
+        "type": "multiple-choice",
+        "question": "What is an SVID?",
+        "options": [
+          {
+            "text": "A short-lived attested identity document (X.509 or JWT) issued by SPIRE",
+            "isCorrect": true
+          },
+          {
+            "text": "A database view for service accounts",
+            "isCorrect": false
+          },
+          {
+            "text": "A signed vulnerability disclosure",
+            "isCorrect": false
+          },
+          {
+            "text": "A permanent API key stored in a secret manager",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "SPIRE issues SVIDs after attesting the workload. X.509 SVIDs power mTLS between services without distributing shared secrets.",
+        "difficulty": 2,
+        "concept": "SPIFFE/SPIRE"
+      },
+      {
+        "id": "q4",
+        "type": "multiple-choice",
+        "question": "In EKS, what does IRSA bind a Kubernetes service account to?",
+        "options": [
+          {
+            "text": "An IAM role via OIDC, so pods get short-lived STS credentials scoped to that role",
+            "isCorrect": true
+          },
+          {
+            "text": "An SSH key pair",
+            "isCorrect": false
+          },
+          {
+            "text": "A node's OS user account",
+            "isCorrect": false
+          },
+          {
+            "text": "The Kubernetes admin kubeconfig",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "IRSA is workload identity federation: the cluster's OIDC identity is trusted for a role, and each pod assumes the role with short-lived credentials — no static keys in the pod.",
+        "difficulty": 2,
+        "concept": "Workload Identity"
+      },
+      {
+        "id": "q5",
+        "type": "multiple-choice",
+        "question": "Why prefer RFC 8693 token exchange over forwarding the caller's original token downstream?",
+        "options": [
+          {
+            "text": "Exchange yields a new token scoped to the target audience (subject + actor recorded) instead of a passthrough token minted for another audience",
+            "isCorrect": true
+          },
+          {
+            "text": "Token exchange makes tokens never expire",
+            "isCorrect": false
+          },
+          {
+            "text": "It removes the need for authorization at the downstream service",
+            "isCorrect": false
+          },
+          {
+            "text": "It lets the service hide the original user",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Token exchange = delegated, audience-bound, downscoped tokens carrying subject and actor. Token passthrough breaks audience binding and hides the delegation chain.",
+        "difficulty": 3,
+        "concept": "Token Exchange (RFC 8693)"
+      },
+      {
+        "id": "q6",
+        "type": "multiple-choice",
+        "question": "A privileged export service accepts a caller's request and exports whatever tenant the caller names, using its own broad storage role. What is the flaw?",
+        "options": [
+          {
+            "text": "Confused deputy — the service checks its own permissions, not the caller's authority over that tenant",
+            "isCorrect": true
+          },
+          {
+            "text": "Missing TLS on the export endpoint",
+            "isCorrect": false
+          },
+          {
+            "text": "The storage role is too narrow",
+            "isCorrect": false
+          },
+          {
+            "text": "The export format is unsafe",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "The service is the deputy, confused into using its privilege for a caller who lacks authority over that object. The caller's principal/tenant must be authorized, not just the service token.",
+        "difficulty": 2,
+        "concept": "Confused Deputy"
+      },
+      {
+        "id": "q7",
+        "type": "multiple-choice",
+        "question": "Which defense addresses the confused-deputy problem in a service-to-service call?",
+        "options": [
+          {
+            "text": "Authorize the caller's principal and tenant before acting (or exchange to an audience-bound, downscoped token) — do not rely only on the service's own token",
+            "isCorrect": true
+          },
+          {
+            "text": "Increase the service token's lifetime",
+            "isCorrect": false
+          },
+          {
+            "text": "Log the service name",
+            "isCorrect": false
+          },
+          {
+            "text": "Disable caching",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Make the caller's authorization the gate: check the caller's identity/tenant and/or use token exchange to narrow the token to the target audience before the privileged action.",
+        "difficulty": 2,
+        "concept": "Confused Deputy"
+      },
+      {
+        "id": "q8",
+        "type": "multiple-choice",
+        "question": "An agent needs to call a cloud API. What is the best credential pattern?",
+        "options": [
+          {
+            "text": "The agent's own short-lived workload identity (e.g. via a token vault / workload identity federation) — not a long-lived key or the human's token",
+            "isCorrect": true
+          },
+          {
+            "text": "Embed a long-lived admin key in the agent's config",
+            "isCorrect": false
+          },
+          {
+            "text": "Reuse the human user's personal token",
+            "isCorrect": false
+          },
+          {
+            "text": "Share one key across all agents",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Give the agent a first-class identity with short-lived credentials (AgentCore Identity-style vaults, workload federation). The agent's own clearance then gates independently in multi-identity evaluation.",
+        "difficulty": 2,
+        "concept": "Credential Hygiene"
+      }
+    ]
+  },
+  "animation": {
+    "type": "policy-flow",
+    "title": "Workload Subject in the Decision",
+    "description": "A workload identity is the subject in the same PEP → PDP query as any human JWT",
+    "controls": [
+      "flowPrev",
+      "flowNext"
+    ]
+  }
+}

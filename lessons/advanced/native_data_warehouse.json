@@ -1,0 +1,246 @@
+{
+  "id": "native_data_warehouse",
+  "title": "Data-Platform Native Authorization I: Warehouse Engines",
+  "subtitle": "Snowflake masking + row access policies, Unity Catalog, Postgres RLS",
+  "level": "advanced",
+  "number": 21,
+  "estimatedTime": 60,
+  "difficulty": 3,
+  "prerequisites": [
+    "immuta_policies",
+    "opa_data_filtering"
+  ],
+  "content": "\n            <div class=\"lesson-section\">\n                <h3>🧱 Why Native Policies</h3>\n                <p>Lesson 19's exit story for Immuta said: rewrite to native Snowflake masking + row-access policies or Unity Catalog views/RLS. This lesson is that rewrite — the platform-native enforcement layer <em>below</em> any governance product. Native policies enforce inside the engine: no extra network hop, no external PDP dependency in the query path. The trade-offs are fragmentation (one SQL dialect per engine), audit spread across engines, and no shared tag taxonomy unless you build one.</p>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>❄️ Snowflake: Masking Policies and Row Access Policies</h3>\n                <p>Two column/row primitives, both evaluated by the warehouse at query time:</p>\n                \n            <div class=\"code-example\" style=\"margin: 1rem 0; border-left: 4px solid var(--ai-purple);\" data-code-id=\"pbac-cb-34\">\n                <div style=\"display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.5rem; background: var(--surface-light); border-radius: 4px 4px 0 0;\">\n                    <span style=\"font-size: 0.8rem; color: var(--text-muted);\">Snowflake: masking policy + row access policy + tag-based attachment</span>\n                    <button class=\"btn-small\" onclick=\"pbacCopy('pbac-cb-34')\" aria-label=\"Copy code\" style=\"padding: 0.15rem 0.4rem; font-size: 0.75rem; background: var(--surface-color); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;\">📋 Copy</button>\n                </div>\n                <pre style=\"margin: 0; padding: 1rem; background: var(--code-bg); border-radius: 0 4px 4px 0; overflow-x: auto; font-size: 0.85rem;\" tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-sql\">-- Last verified: 2026-12-27 vs Snowflake policy docs — shape-illustrative, confirm syntax on your edition\n-- Column masking policy: transform the value per role\nCREATE MASKING POLICY pii_mask AS (val STRING) RETURNS STRING -&gt;\n  CASE WHEN CURRENT_ROLE() IN ('AUDITOR', 'DATA_OWNER') THEN val\n       ELSE '***' END;\n\nALTER TABLE customers MODIFY COLUMN ssn SET MASKING POLICY pii_mask;\n\n-- Row access policy: which ROWS a role may see (mapping table = data-driven)\nCREATE ROW ACCESS POLICY dept_filter AS (dept STRING) RETURNS BOOLEAN -&gt;\n  EXISTS (SELECT 1 FROM role_dept_map m\n          WHERE m.role = CURRENT_ROLE() AND m.dept = dept);\n\nALTER TABLE orders ADD ROW ACCESS POLICY dept_filter ON (dept);\n\n-- Tag-based masking: attach the policy to a tag, then tag columns\n-- (masking and row access policies are Snowflake Enterprise Edition+ — confirm on your edition)\nCREATE TAG PII;\nALTER TAG PII SET MASKING POLICY pii_mask;\nALTER TABLE customers MODIFY COLUMN ssn SET TAG PII = 'ssn';</code></pre>\n                <div id=\"pbac-cb-34\" class=\"code-source\" style=\"display:none;\">-- Last verified: 2026-12-27 vs Snowflake policy docs — shape-illustrative, confirm syntax on your edition\n-- Column masking policy: transform the value per role\nCREATE MASKING POLICY pii_mask AS (val STRING) RETURNS STRING -&gt;\n  CASE WHEN CURRENT_ROLE() IN ('AUDITOR', 'DATA_OWNER') THEN val\n       ELSE '***' END;\n\nALTER TABLE customers MODIFY COLUMN ssn SET MASKING POLICY pii_mask;\n\n-- Row access policy: which ROWS a role may see (mapping table = data-driven)\nCREATE ROW ACCESS POLICY dept_filter AS (dept STRING) RETURNS BOOLEAN -&gt;\n  EXISTS (SELECT 1 FROM role_dept_map m\n          WHERE m.role = CURRENT_ROLE() AND m.dept = dept);\n\nALTER TABLE orders ADD ROW ACCESS POLICY dept_filter ON (dept);\n\n-- Tag-based masking: attach the policy to a tag, then tag columns\n-- (masking and row access policies are Snowflake Enterprise Edition+ — confirm on your edition)\nCREATE TAG PII;\nALTER TAG PII SET MASKING POLICY pii_mask;\nALTER TABLE customers MODIFY COLUMN ssn SET TAG PII = 'ssn';</div>\n            </div>\n        \n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🧱 Databricks Unity Catalog: ACLs, Row Filters, Column Masks, Credential Vending</h3>\n                <ul>\n                    <li><strong>ACLs on the three-level namespace:</strong> <code>catalog.schema.table</code> — <code>GRANT SELECT ON TABLE ... TO ...</code>; the catalog is the governance boundary (one catalog per tenant or environment).</li>\n                    <li><strong>Row filters and column masks:</strong> SQL UDFs attached to the table/column (<code>ALTER TABLE ... SET ROW FILTER ...</code>; <code>ALTER TABLE ... ALTER COLUMN ... SET MASK ...</code>). Same split as Snowflake: filters choose rows, masks shape columns.</li>\n                    <li><strong>Credential vending (Delta Sharing / Unity Catalog):</strong> the platform vends <em>short-lived, scoped credentials</em> to compute or sharing recipients — they read the data without ever holding the storage account key. This is the cleanest example of \"share the data, not the credentials\" (compare Lesson 24's workload identity).</li>\n                </ul>\n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>🐘 Postgres Row-Level Security</h3>\n                <p>The pattern every app-level vector store or multi-tenant database eventually needs (and the capstone alternate track):</p>\n                \n            <div class=\"code-example\" style=\"margin: 1rem 0; border-left: 4px solid var(--ai-purple);\" data-code-id=\"pbac-cb-35\">\n                <div style=\"display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.5rem; background: var(--surface-light); border-radius: 4px 4px 0 0;\">\n                    <span style=\"font-size: 0.8rem; color: var(--text-muted);\">Postgres RLS: default-deny via policies + FORCE for owners</span>\n                    <button class=\"btn-small\" onclick=\"pbacCopy('pbac-cb-35')\" aria-label=\"Copy code\" style=\"padding: 0.15rem 0.4rem; font-size: 0.75rem; background: var(--surface-color); color: var(--text-secondary); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer;\">📋 Copy</button>\n                </div>\n                <pre style=\"margin: 0; padding: 1rem; background: var(--code-bg); border-radius: 0 4px 4px 0; overflow-x: auto; font-size: 0.85rem;\" tabindex=\"0\" role=\"region\" aria-label=\"Code block\"><code class=\"language-sql\">-- Last verified: 2026-12-27 vs PostgreSQL docs (CREATE POLICY, row security)\nALTER TABLE docs ENABLE ROW LEVEL SECURITY;\nALTER TABLE docs FORCE ROW LEVEL SECURITY;   -- owner is NOT exempt\n\nCREATE POLICY tenant_isolation ON docs\n  USING (tenant_id = current_setting('app.tenant_id', true));\n\n-- Per request (transaction-scoped — pooled connections MUST NOT leak it):\nSET LOCAL app.tenant_id = 't1';\n\n-- Column-level privilege alternative:\nGRANT SELECT (id, title) ON docs TO analyst;</code></pre>\n                <div id=\"pbac-cb-35\" class=\"code-source\" style=\"display:none;\">-- Last verified: 2026-12-27 vs PostgreSQL docs (CREATE POLICY, row security)\nALTER TABLE docs ENABLE ROW LEVEL SECURITY;\nALTER TABLE docs FORCE ROW LEVEL SECURITY;   -- owner is NOT exempt\n\nCREATE POLICY tenant_isolation ON docs\n  USING (tenant_id = current_setting('app.tenant_id', true));\n\n-- Per request (transaction-scoped — pooled connections MUST NOT leak it):\nSET LOCAL app.tenant_id = 't1';\n\n-- Column-level privilege alternative:\nGRANT SELECT (id, title) ON docs TO analyst;</div>\n            </div>\n        \n            </div>\n\n            <div class=\"lesson-section\">\n                <h3>⚠️ Critical Review Notes</h3>\n                <ul>\n                    <li><strong>Native is default-deny only when you wire it that way:</strong> enabling RLS with <em>no</em> policy denies non-owners everything, but the table owner bypasses policies unless you <code>FORCE ROW LEVEL SECURITY</code>. Superusers and roles with <code>BYPASSRLS</code> bypass RLS regardless — keep them out of application paths. Owners and service accounts are the classic bypass.</li>\n                    <li><strong>Session variables are per-connection:</strong> with a connection pooler, a session-scoped <code>SET app.tenant_id</code> leaks from one request to the next user. Use transaction-scoped <code>SET LOCAL</code> (or a per-request connection) and test pool reuse.</li>\n                    <li><strong>Role membership is now the privilege:</strong> whoever can grant <code>AUDITOR</code> or edit the mapping table can unmask everything. Mapping tables and role grants need change control and review.</li>\n                    <li><strong>Tags become policy inputs:</strong> tag-based masking is only as good as tag stewardship — a new PII column without its tag is unmasked. Deeper-tag-wins is a platform convention (Lesson 19's Immuta rule), not a universal law; verify each engine's precedence.</li>\n                    <li><strong>Where a layer earns its keep:</strong> native policies win on latency and simplicity per engine; a governance layer (Immuta/PlainID) earns its keep when you need one taxonomy, one audit trail and one policy syntax across heterogeneous engines.</li>\n                </ul>\n            </div>\n            \n            <div class=\"lesson-section\" style=\"background: rgba(139, 92, 246, 0.08); border-left: 4px solid var(--ai-purple); padding: 0.75rem 1rem; border-radius: 4px;\">\n                <strong>🎮 Try it in the Policy Lab →</strong> Switch viewer roles and compare: analyst masked vs auditor raw — the Snowflake masking-policy idea in miniature. Use the controls under the canvas to switch scenarios and watch the verdict change.\n            </div>\n        \n        ",
+  "concepts": [
+    "Snowflake Masking Policies",
+    "Snowflake Row Access Policies",
+    "Unity Catalog ACLs",
+    "Postgres RLS",
+    "Native vs Layered Policy"
+  ],
+  "quiz": {
+    "id": "native_warehouse_quiz",
+    "title": "Native Warehouse Authorization Quiz",
+    "passingScore": 60,
+    "sampleSize": 5,
+    "timeLimit": 420,
+    "questions": [
+      {
+        "id": "q1",
+        "type": "multiple-choice",
+        "question": "Where does a Snowflake masking policy run?",
+        "options": [
+          {
+            "text": "Inside the warehouse at query time, per role — no external PDP call in the path",
+            "isCorrect": true
+          },
+          {
+            "text": "In the BI tool before display",
+            "isCorrect": false
+          },
+          {
+            "text": "In the API gateway",
+            "isCorrect": false
+          },
+          {
+            "text": "In the user's browser",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Native masking is evaluated by Snowflake as part of the query — latency stays inside the engine, but the policy lives in that engine's syntax and audit.",
+        "difficulty": 1,
+        "concept": "Snowflake Masking Policies"
+      },
+      {
+        "id": "q2",
+        "type": "multiple-choice",
+        "question": "A row access policy on orders returns TRUE only when dept matches the caller's entry in role_dept_map. The analyst role maps to finance. What does the analyst see?",
+        "options": [
+          {
+            "text": "Only finance rows — the policy filters rows per role via the mapping table",
+            "isCorrect": true
+          },
+          {
+            "text": "All rows — row access policies only warn",
+            "isCorrect": false
+          },
+          {
+            "text": "Every row with the dept column masked",
+            "isCorrect": false
+          },
+          {
+            "text": "No rows at all — mapping tables block access",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Row access policies decide which rows a role may see; a mapping table makes it data-driven. Column masking is a separate policy type.",
+        "difficulty": 2,
+        "concept": "Snowflake Row Access Policies"
+      },
+      {
+        "id": "q3",
+        "type": "multiple-choice",
+        "question": "You want a new PII column to be masked automatically the moment it is tagged. Which Snowflake mechanism does that?",
+        "options": [
+          {
+            "text": "A tag-based masking policy — the masking policy is attached to a tag, and tagging the column applies it",
+            "isCorrect": true
+          },
+          {
+            "text": "A row access policy on the column",
+            "isCorrect": false
+          },
+          {
+            "text": "A GRANT to every role",
+            "isCorrect": false
+          },
+          {
+            "text": "A database trigger",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Tag-based masking attaches the policy to a tag (Snowflake Enterprise+, confirm on your edition). Tag stewardship becomes authorization work — an untagged PII column stays unmasked.",
+        "difficulty": 2,
+        "concept": "Snowflake Masking Policies"
+      },
+      {
+        "id": "q4",
+        "type": "multiple-choice",
+        "question": "In Databricks Unity Catalog, how are row filters and column masks implemented?",
+        "options": [
+          {
+            "text": "As SQL UDFs attached to the table (row filter) or column (mask)",
+            "isCorrect": true
+          },
+          {
+            "text": "Only via external Immuta policies",
+            "isCorrect": false
+          },
+          {
+            "text": "As workspace-level notebooks",
+            "isCorrect": false
+          },
+          {
+            "text": "Unity Catalog does not support row filters",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Unity Catalog uses SQL functions attached to tables/columns for filters and masks; catalog/schema/table GRANTs provide the ACL layer underneath.",
+        "difficulty": 2,
+        "concept": "Unity Catalog ACLs"
+      },
+      {
+        "id": "q5",
+        "type": "multiple-choice",
+        "question": "What does Unity Catalog credential vending give a Delta Sharing recipient?",
+        "options": [
+          {
+            "text": "Short-lived, scoped credentials vended for the share — the recipient never holds the storage account key",
+            "isCorrect": true
+          },
+          {
+            "text": "A permanent storage account key",
+            "isCorrect": false
+          },
+          {
+            "text": "A copy of the whole catalog metadata",
+            "isCorrect": false
+          },
+          {
+            "text": "A shared service principal password",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Credential vending is 'share the data, not the credentials': the platform issues short-lived credentials scoped to the shared data. No standing storage key leaves your boundary.",
+        "difficulty": 2,
+        "concept": "Unity Catalog ACLs"
+      },
+      {
+        "id": "q6",
+        "type": "multiple-choice",
+        "question": "You ENABLE ROW LEVEL SECURITY on a Postgres table and create no policies. What do non-owner roles see?",
+        "options": [
+          {
+            "text": "No rows — RLS defaults to deny when no permissive policy exists",
+            "isCorrect": true
+          },
+          {
+            "text": "All rows",
+            "isCorrect": false
+          },
+          {
+            "text": "Only rows where tenant_id is null",
+            "isCorrect": false
+          },
+          {
+            "text": "The query fails with a syntax error",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "With RLS enabled and no policy, ordinary roles see nothing (default-deny, consistent with the whole course). Policies are the explicit permits.",
+        "difficulty": 2,
+        "concept": "Postgres RLS"
+      },
+      {
+        "id": "q7",
+        "type": "multiple-choice",
+        "question": "The table owner still bypasses your RLS policies. How do you force the owner through them?",
+        "options": [
+          {
+            "text": "ALTER TABLE ... FORCE ROW LEVEL SECURITY",
+            "isCorrect": true
+          },
+          {
+            "text": "GRANT ALL ON TABLE ... TO the owner",
+            "isCorrect": false
+          },
+          {
+            "text": "Create a second owner",
+            "isCorrect": false
+          },
+          {
+            "text": "You cannot — owners always bypass RLS",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "FORCE ROW LEVEL SECURITY subjects the table owner to the policies too. Owners and service accounts are the classic RLS bypass.",
+        "difficulty": 2,
+        "concept": "Postgres RLS"
+      },
+      {
+        "id": "q8",
+        "type": "multiple-choice",
+        "question": "When does an external data-governance layer (Immuta/PlainID) earn its keep over native engine policies?",
+        "options": [
+          {
+            "text": "When you need one taxonomy, one audit trail and one policy syntax across heterogeneous engines",
+            "isCorrect": true
+          },
+          {
+            "text": "Always — native policies are never sufficient",
+            "isCorrect": false
+          },
+          {
+            "text": "Never — native policies cover every need",
+            "isCorrect": false
+          },
+          {
+            "text": "Only when the warehouse is Postgres",
+            "isCorrect": false
+          }
+        ],
+        "explanation": "Native wins on latency and simplicity per engine; a layered governance product wins on cross-platform consistency and consolidated audit. The synthesis is a split, not a winner.",
+        "difficulty": 2,
+        "concept": "Native vs Layered Policy"
+      }
+    ]
+  },
+  "animation": {
+    "type": "data-masking-sim",
+    "title": "Masking Verdicts by Role",
+    "description": "Analyst NULL vs auditor hash vs owner raw — the native masking-policy idea",
+    "controls": [
+      "setMaskRole"
+    ]
+  }
+}

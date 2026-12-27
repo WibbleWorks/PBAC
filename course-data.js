@@ -39,11 +39,12 @@ const COURSE_DATA = {
                         </div>
 
                         <div class="lesson-section">
-                            <h3>💥 Three Real Breach Shapes</h3>
+                            <h3>💥 Real Breach Shapes</h3>
                             <ul>
                                 <li><strong>Broken object-level authorization (BOLA/IDOR):</strong> <code>GET /invoices/1234</code> returns any invoice when the id is guessed, because the handler checks login but never checks ownership. OWASP API #1 year after year.</li>
                                 <li><strong>Tenant leakage:</strong> an analyst for tenant A reads tenant B's rows because the query forgot <code>WHERE tenant_id = ?</code>. One missing predicate, full cross-customer exposure.</li>
                                 <li><strong>Fail-open defaults:</strong> an authorizer that returns ALLOW when the policy engine is unreachable, misconfigured, or the input shape is unexpected. Deny must be the default.</li>
+                                <li><strong>Agent/tool-chain leakage (the 2026 variant):</strong> an AI agent calls a tool with broad credentials and retrieves another tenant's data — the authorization failure lives in the tool's identity and the retrieval path (Lessons 24, 29, 30), not in the prompt.</li>
                             </ul>
                         </div>
 
@@ -495,6 +496,18 @@ const COURSE_DATA = {
                                 ],
                                 explanation: "PDPs are deterministic over (policy, input). Divergent answers mean divergent inputs — diff them before blaming the engine.",
                                 difficulty: 1, concept: "PDP"
+                            },
+                            {
+                                id: "q9", type: "ordering",
+                                question: "Arrange the decision lifecycle into the correct order (top to bottom).",
+                                options: [
+                                    { text: "Client calls GET /reports/q3 with a JWT", isCorrect: true },
+                                    { text: "PEP intercepts and extracts subject, action, resource and context", isCorrect: true },
+                                    { text: "PEP queries the PDP; the PDP evaluates policy + attributes and returns ALLOW/DENY", isCorrect: true },
+                                    { text: "PEP enforces the decision: forward the request or return 403", isCorrect: true }
+                                ],
+                                explanation: "Enforcement brackets the decision: the PEP intercepts first (step 2) and enforces last (step 4); the PDP only ever sees the query the PEP builds (step 3). The client's JWT starts the sequence (step 1).",
+                                difficulty: 2, concept: "PEP vs PDP Separation"
                             }
                         ]
                     },
@@ -590,7 +603,7 @@ const COURSE_DATA = {
                                     { text: "Passwords contain a special character", isCorrect: false },
                                     { text: "The homepage has no broken images", isCorrect: false }
                                 ],
-                                explanation: "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 22).",
+                                explanation: "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 25).",
                                 difficulty: 2, concept: "Regression Tests"
                             },
                             {
@@ -652,6 +665,18 @@ const COURSE_DATA = {
                                 ],
                                 explanation: "Default-deny covers the unknown-unknowns: new resources are closed on arrival, opened deliberately.",
                                 difficulty: 1, concept: "Default Deny"
+                            },
+                            {
+                                id: "q9", type: "multi-select",
+                                question: "Which of these are fail-open smells? (Select all that apply.)",
+                                options: [
+                                    { text: "failure_mode_allow: true on a gateway authorization filter", isCorrect: true },
+                                    { text: "OPA_FAIL_OPEN=true in a middleware environment", isCorrect: true },
+                                    { text: "A try/except around the PDP call that continues to the handler on timeout", isCorrect: true },
+                                    { text: "default allow := false with a deny_reason helper for unmatched requests", isCorrect: false }
+                                ],
+                                explanation: "The first three all resolve to ALLOW when the authorization path fails or is misconfigured — the fail-open smells list. The fourth is the opposite: an explicit deny-by-default posture with a diagnostic helper; it fails closed.",
+                                difficulty: 2, concept: "Fail-Open Smells"
                             }
                         ]
                     },
@@ -686,7 +711,7 @@ const COURSE_DATA = {
 
                         <div class="lesson-section">
                             <h3>🏛️ Compliance Maps to Policy Artifacts (Partially)</h3>
-                            <p>SOC 2, ISO 27001, HIPAA, GDPR, and the EU AI Act all ask variants of: <em>define access rules, enforce least privilege, review them, log decisions.</em> Versioned policy + decision logs + periodic access reviews <strong>support</strong> controls like SOC 2 CC6/CC7, ISO A.5/A.8, HIPAA §164.308/312, and GDPR Art. 5/25/32 — <strong>but do not alone satisfy them</strong>. The EU AI Act's timeline moved: Regulation (EU) 2026/1744 — the "Digital Omnibus on AI," in force since 2026-07-27 — <strong>postponed the Annex III high-risk obligations to 2027-12-02</strong> (Annex I embedded systems to 2028-08-02), while Art. 50 transparency duties have been enforceable since 2026-08-02 and the prohibitions and GPAI rules kept their dates. When the high-risk duties arrive, deployer obligations like human oversight (Art. 14), logging (Art. 12), and cybersecurity (Art. 15) will need processes that policy artifacts only <em>support</em> — the Act still needs risk management, data governance, and robustness; ISO/IEC 42001 is the companion AI-management-system standard (Lesson 24), and it confers no presumption of conformity by itself. HIPAA still needs administrative/physical safeguards + risk analysis; GDPR still needs DPIAs, subject rights, breach notification, minimization. Map control-by-control; residual work (reviews, DPIAs, incident process, tagging stewardship) is real labor, not "almost free".</p>
+                            <p>SOC 2, ISO 27001, HIPAA, GDPR, and the EU AI Act all ask variants of: <em>define access rules, enforce least privilege, review them, log decisions.</em> Versioned policy + decision logs + periodic access reviews <strong>support</strong> controls like SOC 2 CC6/CC7, ISO A.5/A.8, HIPAA §164.308/312, and GDPR Art. 5/25/32 — <strong>but do not alone satisfy them</strong>. The EU AI Act's timeline moved: Regulation (EU) 2026/1744 — the "Digital Omnibus on AI," in force since 2026-07-27 — <strong>postponed the Annex III high-risk obligations to 2027-12-02</strong> (Annex I embedded systems to 2028-08-02), while Art. 50 transparency duties have been enforceable since 2026-08-02 and the prohibitions and GPAI rules kept their dates. When the high-risk duties arrive, the Act's provider obligations — logging (Art. 12), human oversight (Art. 14), cybersecurity (Art. 15) — and the deployer obligations in Art. 26 will need processes that policy artifacts only <em>support</em> — the Act still needs risk management, data governance, and robustness; ISO/IEC 42001 is the companion AI-management-system standard (Lesson 29), and it confers no presumption of conformity by itself. HIPAA still needs administrative/physical safeguards + risk analysis; GDPR still needs DPIAs, subject rights, breach notification, minimization. Map control-by-control; residual work (reviews, DPIAs, incident process, tagging stewardship) is real labor, not "almost free".</p>
                         </div>
 
                             <div class="lesson-section">
@@ -718,6 +743,11 @@ const COURSE_DATA = {
                                 <li>No owner for policy content → a PDP without maintained policy is shelfware with latency.</li>
                                 <li>Latency budget under ~5ms p99 with no cache tolerance → decide locally or cache decisions; measure first.</li>
                             </ul>
+                        </div>
+
+                        <div class="lesson-section">
+                            <h3>🧾 Access-Review Tooling (Least Privilege Is a Process)</h3>
+                            <p>The review loop has tooling at every scale: <strong>IGA suites</strong> (SailPoint, Saviynt) run enterprise access certifications and SoD analysis; the clouds ship their own — <strong>AWS IAM Access Analyzer</strong> unused-access findings (Lesson 17), <strong>GCP Policy Intelligence</strong> role recommendations, <strong>Azure Access Reviews</strong>. Pick per scale; the review loop matters more than the brand.</p>
                         </div>
                     `,
 
@@ -847,7 +877,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 3: Platforms in Production (Advanced) - Lessons 11-20 (in practical-examples.js)
+        // LEVEL 3: Platforms in Production (Advanced) - Lessons 11-22 (in practical-examples.js)
         advanced: {
             name: "Platforms in Production",
             description: "OPA, Cedar, OpenFGA, Immuta, and PlainID operated for real",
@@ -856,7 +886,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 4: Architecture & Operations (Expert) - Lessons 21-23 (in practical-examples.js)
+        // LEVEL 4: Architecture & Operations (Expert) - Lessons 23-28 (in practical-examples.js)
         expert: {
             name: "Architecture & Operations",
             description: "Enforcement patterns, verification, and migration",
@@ -865,7 +895,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 5: Frontier & Capstones (Research) - Lessons 24-26 (in practical-examples.js)
+        // LEVEL 5: Frontier & Capstones (Research) - Lessons 29-32 (in practical-examples.js)
         research: {
             name: "Frontier & Capstones",
             description: "AI-agent authorization and two build-and-defend capstones",

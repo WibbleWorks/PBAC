@@ -23,6 +23,10 @@ class QuizSystem {
         // while preventing memorization by position.
         this.questionOrder = [];
         this.optionOrder = []; // array of maps, indexed by display position
+        this.orderState = [];
+        this.questionTimes = [];
+        this._shownIdx = null;
+        this._shownAt = null;
 
         // Learning analytics (aggregate only, no PII): capped history of quiz
         // attempts with per-question outcomes, for difficulty calibration.
@@ -72,10 +76,14 @@ class QuizSystem {
     // Resets ALL quiz state: activeCount/_lastScore/score/weakConcepts would
     // otherwise leak a previous lesson's sampled review into a cleared panel.
     cancelQuiz() {
+        this._flushQuestionTime && this._flushQuestionTime();
         if (this.timer) {
             clearInterval(this.timer);
             this.timer = null;
         }
+        this.questionTimes = [];
+        this._shownIdx = null;
+        this._shownAt = null;
         this.currentQuiz = null;
         this.currentQuestionIndex = 0;
         this.userAnswers = [];
@@ -83,6 +91,11 @@ class QuizSystem {
         this._lastScore = null;
         this.questionOrder = [];
         this.optionOrder = [];
+        this.orderState = [];
+        // Phase 3 Task 6: per-question timing (ms) for discrimination data.
+        this.questionTimes = [];
+        this._shownIdx = null;
+        this._shownAt = null;
         this.activeCount = null;
         this.score = 0;
         this.weakConcepts = [];
@@ -128,10 +141,20 @@ class QuizSystem {
             const opts = q.options;
             return this._shuffle([...Array(opts.length).keys()]);
         });
-        // userAnswers[i] holds the DISPLAY index the user picked (or null);
-        // we map back to original option via optionOrder at scoring time.
-        // Sized to the SAMPLED count, not the bank.
+        // userAnswers[i] shape depends on the question type (Phase 3 Task 5):
+        //   multiple-choice : display option index (number) | null
+        //   multi-select    : array of selected display indices | null
+        //   ordering        : array of display indices in chosen order | null
+        // We map display indices back to original option indices via
+        // optionOrder at scoring time. Sized to the SAMPLED count, not the bank.
         this.userAnswers = new Array(sampleN).fill(null);
+        // orderState[i] = current arrangement (display indices) for ordering
+        // questions; starts as the displayed (shuffled) order.
+        this.orderState = this.optionOrder.map(m => m.map((_, i) => i));
+        // Per-question time accumulation (ms), aligned with display order
+        this.questionTimes = new Array(sampleN).fill(0);
+        this._shownIdx = null;
+        this._shownAt = null;
 
         // Start timer
         this.startTime = Date.now();
@@ -181,8 +204,18 @@ class QuizSystem {
         }
     }
 
+    // Phase 3 Task 6: flush elapsed time into the previously shown question.
+    _flushQuestionTime() {
+        if (this._shownAt !== null && this._shownIdx !== null && this.questionTimes && this._shownIdx < this.questionTimes.length) {
+            this.questionTimes[this._shownIdx] += Date.now() - this._shownAt;
+        }
+        this._shownAt = null;
+        this._shownIdx = null;
+    }
+
     displayQuestion() {
         if (!this.currentQuiz) return;
+        this._flushQuestionTime();
 
         const question = this._origQuestion(this.currentQuestionIndex);
         const questionElement = document.getElementById('quizQuestion');
@@ -215,6 +248,37 @@ class QuizSystem {
             // Add click handlers (this will rebuild the options HTML and add event listeners)
             this.addOptionHandlers();
         }
+        // start the clock on this question (flushed when display changes or quiz ends)
+        this._shownIdx = this.currentQuestionIndex;
+        this._shownAt = Date.now();
+    }
+
+    _escAttr(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // Phase 3 Task 5: type-aware scoring. `displayAns` is the stored answer in
+    // display-index form (number for multiple-choice, array for multi-select /
+    // ordering); `optionMap` maps display index -> original option index.
+    _isCorrectAnswer(q, displayAns, optionMap) {
+        if (displayAns === null || displayAns === undefined) return false;
+        const type = q.type || 'multiple-choice';
+        if (type === 'multi-select') {
+            if (!Array.isArray(displayAns)) return false;
+            const chosen = new Set(displayAns.map(d => optionMap[d]));
+            const correctSet = new Set(q.options.map((o, i) => (o.isCorrect ? i : -1)).filter(i => i >= 0));
+            if (chosen.size !== correctSet.size) return false;
+            for (const c of chosen) if (!correctSet.has(c)) return false;
+            return true;
+        }
+        if (type === 'ordering') {
+            if (!Array.isArray(displayAns) || displayAns.length !== q.options.length) return false;
+            const orig = displayAns.map(d => optionMap[d]);
+            for (let i = 0; i < orig.length; i++) if (orig[i] !== i) return false;
+            return true;
+        }
+        const option = q.options[optionMap[displayAns]];
+        return !!(option && option.isCorrect);
     }
 
     addOptionHandlers() {
@@ -225,7 +289,83 @@ class QuizSystem {
         const currentQIndex = this.currentQuestionIndex;
         const question = this._origQuestion(currentQIndex);
         const optionMap = this.optionOrder[currentQIndex];
+        const quizSystem = this;
+        const qType = question.type || 'multiple-choice';
 
+        // ---- multi-select: toggle any number of options; scored all-or-nothing
+        if (qType === 'multi-select') {
+            const selected = Array.isArray(this.userAnswers[currentQIndex]) ? this.userAnswers[currentQIndex] : [];
+            let html = `<div class="quiz-hint" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:0.4rem;">Select all that apply.</div>`;
+            optionMap.forEach((origOptionIdx, displayIdx) => {
+                const option = question.options[origOptionIdx];
+                const letter = String.fromCharCode(65 + displayIdx);
+                const isSel = selected.includes(displayIdx);
+                html += `
+                    <div class="quiz-option${isSel ? ' selected' : ''}" data-index="${displayIdx}" data-question="${currentQIndex}" role="checkbox" aria-checked="${isSel}" tabindex="0" aria-label="Option ${letter}: ${this._escAttr(option.text)}">
+                        <span class="option-letter">${letter}</span>
+                        <span class="quiz-option-label">${option.text}</span>
+                    </div>`;
+            });
+            optionsContainer.innerHTML = html;
+            optionsContainer.querySelectorAll('.quiz-option').forEach(option => {
+                const handleToggle = function(e) {
+                    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+                    if (e.type === 'keydown') e.preventDefault();
+                    const displayIdx = parseInt(this.dataset.index, 10);
+                    let arr = Array.isArray(quizSystem.userAnswers[currentQIndex]) ? quizSystem.userAnswers[currentQIndex].slice() : [];
+                    if (arr.includes(displayIdx)) arr = arr.filter(d => d !== displayIdx);
+                    else arr.push(displayIdx);
+                    quizSystem.userAnswers[currentQIndex] = arr.length ? arr : null;
+                    quizSystem.addOptionHandlers();
+                    const again = optionsContainer.querySelector(`.quiz-option[data-index="${displayIdx}"]`);
+                    if (again) again.focus();
+                };
+                option.addEventListener('click', handleToggle);
+                option.addEventListener('keydown', handleToggle);
+            });
+            return;
+        }
+
+        // ---- ordering: arrange items with ▲/▼ buttons; scored exact match
+        if (qType === 'ordering') {
+            if (!Array.isArray(this.orderState[currentQIndex])) {
+                this.orderState[currentQIndex] = optionMap.map((_, i) => i);
+            }
+            const order = this.orderState[currentQIndex];
+            let html = `<div class="quiz-hint" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:0.4rem;">Arrange the steps into the correct order (top to bottom).</div>`;
+            order.forEach((displayIdx, pos) => {
+                const option = question.options[optionMap[displayIdx]];
+                const safeText = this._escAttr(option.text);
+                html += `
+                    <div class="quiz-option quiz-order-item" data-pos="${pos}" style="cursor:default; display:flex; align-items:center; gap:0.35rem;">
+                        <span class="option-letter">${pos + 1}</span>
+                        <span class="quiz-option-label" style="flex:1;">${option.text}</span>
+                        <button type="button" class="btn-small order-btn" data-move="up" data-pos="${pos}" ${pos === 0 ? 'disabled' : ''} aria-label="Move &quot;${safeText}&quot; up">▲</button>
+                        <button type="button" class="btn-small order-btn" data-move="down" data-pos="${pos}" ${pos === order.length - 1 ? 'disabled' : ''} aria-label="Move &quot;${safeText}&quot; down">▼</button>
+                    </div>`;
+            });
+            optionsContainer.innerHTML = html;
+            optionsContainer.querySelectorAll('.order-btn').forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    const pos = parseInt(this.dataset.pos, 10);
+                    const dir = this.dataset.move;
+                    const cur = quizSystem.orderState[currentQIndex].slice();
+                    const swap = dir === 'up' ? pos - 1 : pos + 1;
+                    if (swap < 0 || swap >= cur.length) return;
+                    [cur[pos], cur[swap]] = [cur[swap], cur[pos]];
+                    quizSystem.orderState[currentQIndex] = cur;
+                    quizSystem.userAnswers[currentQIndex] = cur.slice();
+                    quizSystem.addOptionHandlers();
+                    const nextPos = swap;
+                    const btnNext = optionsContainer.querySelector(`.order-btn[data-move="${dir}"][data-pos="${nextPos}"]`);
+                    if (btnNext && !btnNext.disabled) btnNext.focus();
+                });
+            });
+            return;
+        }
+
+        // ---- multiple-choice: existing immediate feedback behaviour (unchanged)
         // Rebuild the options HTML from the SHUFFLED display order
         let optionsHTML = '';
         optionMap.forEach((origOptionIdx, displayIdx) => {
@@ -264,7 +404,6 @@ class QuizSystem {
 
         // Now add event listeners to the new options
         const newOptions = optionsContainer.querySelectorAll('.quiz-option');
-        const quizSystem = this;
 
         newOptions.forEach(option => {
             const handleSelect = function(e) {
@@ -341,31 +480,41 @@ class QuizSystem {
             clearInterval(this.timer);
             this.timer = null;
         }
+        // Phase 3 Task 6: account for the currently-shown question's time
+        this._flushQuestionTime();
 
         // Deduplicate weak concepts (single source of truth is the click handler)
         const weakConcepts = [...new Set(this.weakConcepts)];
 
         // Map DISPLAY-position answers back to ORIGINAL option indices to score
-        // against the canonical quiz.
+        // against the canonical quiz. Scoring is type-aware (Phase 3 Task 5).
         let correctCount = 0;
         const numQuestions = this.activeCount || this.currentQuiz.questions.length;
         const userOriginalAnswers = [];
         this.userAnswers.forEach((displayAns, displayQIdx) => {
+            const origQuestionIdx = this.questionOrder[displayQIdx];
+            const q = this.currentQuiz.questions[origQuestionIdx];
             if (displayAns === null) {
                 userOriginalAnswers.push(null);
-                const origQuestionIdx = this.questionOrder[displayQIdx];
-                const q = this.currentQuiz.questions[origQuestionIdx];
                 if (q.concept && !weakConcepts.includes(q.concept)) {
                     weakConcepts.push(q.concept);
                 }
                 return;
             }
-            const origQuestionIdx = this.questionOrder[displayQIdx];
-            const origOptionIdx = this.optionOrder[displayQIdx][displayAns];
-            const q = this.currentQuiz.questions[origQuestionIdx];
-            const option = q.options[origOptionIdx];
-            userOriginalAnswers.push({ origQuestionIdx, origOptionIdx, correct: !!(option && option.isCorrect) });
-            if (option && option.isCorrect) correctCount++;
+            const isCorrect = this._isCorrectAnswer(q, displayAns, this.optionOrder[displayQIdx]);
+            // Orig option index only meaningful for multiple-choice (kept for
+            // the spaced-repetition review); array answers carry no single index.
+            const origOptionIdx = (q.type || 'multiple-choice') === 'multiple-choice'
+                ? this.optionOrder[displayQIdx][displayAns]
+                : null;
+            userOriginalAnswers.push({ origQuestionIdx, origOptionIdx, correct: isCorrect });
+            if (isCorrect) {
+                correctCount++;
+            } else if (q.concept && !weakConcepts.includes(q.concept)) {
+                // Non-MC types decide correctness at scoring time, so weak-concept
+                // tracking belongs here for any wrong answer (deduped above).
+                weakConcepts.push(q.concept);
+            }
         });
 
         const finalScore = Math.round((correctCount / numQuestions) * 100);
@@ -404,9 +553,10 @@ class QuizSystem {
                 score: finalScore,
                 dur: this.startTime ? Math.max(0, Math.round((Date.now() - this.startTime) / 1000)) : null,
                 n: totalQuestions,
+                // t = seconds spent on that display question (Phase 3 Task 6)
                 q: userOriginalAnswers.map((a, i) => a
-                    ? { q: a.origQuestionIdx, c: a.correct ? 1 : 0, p: a.origOptionIdx }
-                    : { q: this.questionOrder[i], c: 0, p: null })
+                    ? { q: a.origQuestionIdx, c: a.correct ? 1 : 0, p: a.origOptionIdx, t: Math.round((this.questionTimes[i] || 0) / 1000) }
+                    : { q: this.questionOrder[i], c: 0, p: null, t: Math.round((this.questionTimes[i] || 0) / 1000) })
             });
             if (this.attempts.length > this._maxAttempts) {
                 this.attempts = this.attempts.slice(-this._maxAttempts);
@@ -434,8 +584,68 @@ class QuizSystem {
         this.currentQuiz = null;
         this.currentQuestionIndex = 0;
         this.userAnswers = [];
+        this.orderState = [];
 
         console.log(`Quiz completed. Score: ${finalScore}%, Weak concepts: ${this.weakConcepts.join(', ')}`);
+    }
+
+    // Phase 3 Task 5: type-aware review body shared by showReview().
+    // `optMap` maps display index -> original option index for this question.
+    _reviewQuestionBody(question, optMap, displayAns) {
+        const type = question.type || 'multiple-choice';
+        let html = '';
+        if (type === 'multi-select') {
+            const selectedOrig = new Set(Array.isArray(displayAns) ? displayAns.map(d => optMap[d]) : []);
+            optMap.forEach((origIdx, dIdx) => {
+                const opt = question.options[origIdx];
+                const letter = String.fromCharCode(65 + dIdx);
+                let cls = 'quiz-option';
+                let marker = '';
+                if (opt.isCorrect) {
+                    cls += ' correct';
+                    marker = selectedOrig.has(origIdx) ? ' ✓ correct (selected)' : ' ✓ correct (missed)';
+                } else if (selectedOrig.has(origIdx)) {
+                    cls += ' incorrect';
+                    marker = ' ✗ your answer';
+                }
+                html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
+            });
+            if (displayAns === null) html += `<p style="color: #fecaca; font-size: 0.8rem;">You skipped this question.</p>`;
+            return html;
+        }
+        if (type === 'ordering') {
+            html += `<p style="font-size:0.8rem; color: var(--text-muted); margin: 0.25rem 0;">Correct order:</p>`;
+            question.options.forEach((opt, i) => {
+                html += `<div class="quiz-option correct" style="cursor:default;"><span class="option-letter">${i + 1}</span><span class="quiz-option-label">${opt.text}</span></div>`;
+            });
+            if (Array.isArray(displayAns)) {
+                const yours = displayAns.map(d => question.options[optMap[d]].text).join(' → ');
+                html += `<p style="color: var(--text-secondary); font-size: 0.8rem; margin-top:0.5rem;"><strong>Your order:</strong> ${yours}</p>`;
+            } else {
+                html += `<p style="color: #fecaca; font-size: 0.8rem;">You skipped this question.</p>`;
+            }
+            return html;
+        }
+        // multiple-choice (unchanged)
+        const origOptIdx = displayAns === null ? null : optMap[displayAns];
+        const correctOrigIdx = question.options.findIndex(o => o.isCorrect);
+        optMap.forEach((origOptIdx2, dIdx) => {
+            const opt = question.options[origOptIdx2];
+            const letter = String.fromCharCode(65 + dIdx);
+            let cls = 'quiz-option';
+            let marker = '';
+            if (origOptIdx2 === correctOrigIdx) { cls += ' correct'; marker = ' ✓ correct'; }
+            if (origOptIdx === origOptIdx2 && opt.isCorrect) { /* already correct */ }
+            else if (origOptIdx === origOptIdx2 && !opt.isCorrect) { cls += ' incorrect'; marker = ' ✗ your answer'; }
+            html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
+        });
+        if (displayAns === null) {
+            // #fecaca (not --ai-red #ef4444): 5.2:1 on --surface-light, WCAG AA
+            // for small text. axe caught the red-on-slate failure in the
+            // missed-review state; same latent bug fixed here proactively.
+            html += `<p style="color: #fecaca; font-size: 0.8rem;">You skipped this question.</p>`;
+        }
+        return html;
     }
 
     // T5.8 - Review mode: render every question with the user's pick, the
@@ -452,28 +662,10 @@ class QuizSystem {
             const question = q.questions[origQIdx];
             const optMap = last.optionOrder[displayQIdx];
             const displayAns = last.userAnswers[displayQIdx];
-            const origOptIdx = displayAns === null ? null : optMap[displayAns];
-            const correctOrigIdx = question.options.findIndex(o => o.isCorrect);
 
             html += `<div style="margin: 1rem 0; padding: 0.75rem; background: var(--surface-light); border-radius: 6px;">`;
             html += `<p style="font-weight:600;">Q${displayQIdx + 1}. ${question.question}</p>`;
-            optMap.forEach((origOptIdx2, dIdx) => {
-                const opt = question.options[origOptIdx2];
-                const letter = String.fromCharCode(65 + dIdx);
-                let cls = 'quiz-option';
-                let marker = '';
-                if (origOptIdx2 === correctOrigIdx) { cls += ' correct'; marker = ' ✓ correct'; }
-                if (origOptIdx === origOptIdx2 && opt.isCorrect) { /* already correct */ }
-                else if (origOptIdx === origOptIdx2 && !opt.isCorrect) { cls += ' incorrect'; marker = ' ✗ your answer'; }
-                else if (displayAns === null && origOptIdx2 === correctOrigIdx) { /* correct NOT selected */ }
-                html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
-            });
-            if (displayAns === null) {
-                // #fecaca (not --ai-red #ef4444): 5.2:1 on --surface-light, WCAG AA
-                // for small text. axe caught the red-on-slate failure in the
-                // missed-review state; same latent bug fixed here proactively.
-                html += `<p style="color: #fecaca; font-size: 0.8rem;">You skipped this question.</p>`;
-            }
+            html += this._reviewQuestionBody(question, optMap, displayAns);
             if (question.explanation) {
                 html += `<p style="color: var(--text-secondary); font-size: 0.85rem; margin-top:0.5rem;"><strong>Explanation:</strong> ${question.explanation}</p>`;
             }
@@ -561,16 +753,30 @@ class QuizSystem {
             html += `<div style="margin: 1rem 0; padding: 0.75rem; background: var(--surface-light); border-radius: 6px;">`;
             html += `<p style="font-size: 0.75rem; color: var(--text-muted); margin: 0 0 0.25rem;">${(lesson && lesson.title) || item.lessonId} · concept: ${question.concept || '—'}</p>`;
             html += `<p style="font-weight:600;">${question.question}</p>`;
-            question.options.forEach((opt, oi) => {
-                let cls = 'quiz-option';
-                let marker = '';
-                if (opt.isCorrect) { cls += ' correct'; marker = ' ✓ correct'; }
-                else if (item.p === oi) { cls += ' incorrect'; marker = ' ✗ your last answer'; }
-                const letter = String.fromCharCode(65 + oi);
-                html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
-            });
-            if (item.p === null) {
-                html += `<p style="color: #fecaca; font-size: 0.8rem;">You did not answer this one (skipped or timed out).</p>`;
+            const qtype = question.type || 'multiple-choice';
+            if (qtype === 'multi-select') {
+                question.options.forEach((opt, oi) => {
+                    const letter = String.fromCharCode(65 + oi);
+                    const cls = 'quiz-option' + (opt.isCorrect ? ' correct' : '');
+                    const marker = opt.isCorrect ? ' ✓ correct' : '';
+                    html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
+                });
+            } else if (qtype === 'ordering') {
+                question.options.forEach((opt, oi) => {
+                    html += `<div class="quiz-option correct" style="cursor:default;"><span class="option-letter">${oi + 1}</span><span class="quiz-option-label">${opt.text}</span></div>`;
+                });
+            } else {
+                question.options.forEach((opt, oi) => {
+                    let cls = 'quiz-option';
+                    let marker = '';
+                    if (opt.isCorrect) { cls += ' correct'; marker = ' ✓ correct'; }
+                    else if (item.p === oi) { cls += ' incorrect'; marker = ' ✗ your last answer'; }
+                    const letter = String.fromCharCode(65 + oi);
+                    html += `<div class="${cls}" style="cursor:default;"><span class="option-letter">${letter}</span><span class="quiz-option-label">${opt.text}${marker}</span></div>`;
+                });
+                if (item.p === null) {
+                    html += `<p style="color: #fecaca; font-size: 0.8rem;">You did not answer this one (skipped or timed out).</p>`;
+                }
             }
             if (question.explanation) {
                 html += `<p style="color: var(--text-secondary); font-size: 0.85rem; margin-top:0.5rem;"><strong>Explanation:</strong> ${question.explanation}</p>`;
@@ -620,7 +826,7 @@ class QuizSystem {
                 </div>
 
                 <div class="quiz-options" id="quizOptions">
-                    ${optMap.map((origIdx, displayIdx) => {
+                    ${(question.type || 'multiple-choice') === 'multiple-choice' ? optMap.map((origIdx, displayIdx) => {
                         const option = question.options[origIdx];
                         const letter = String.fromCharCode(65 + displayIdx);
                         return `
@@ -629,7 +835,7 @@ class QuizSystem {
                                 <span class="quiz-option-label">${option.text}</span>
                             </div>
                         `;
-                    }).join('')}
+                    }).join('') : ''}
                 </div>
 
                 <div class="quiz-navigation">

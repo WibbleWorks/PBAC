@@ -27,7 +27,7 @@ function ok(msg) { console.log('  ok:  ' + msg); }
 
 // -- 1. Syntax check every source file --------------------------------------
 console.log('\n[1/4] Syntax check');
-const JS_FILES = ['versions.js', 'pbac-animations.js', 'quiz-system.js', 'course-data.js', 'practical-examples.js', 'main.js'];
+const JS_FILES = ['versions.js', 'pbac-animations.js', 'quiz-system.js', 'course-data.js', 'practical-examples.js', 'main.js', 'sw.js'];
 for (const f of JS_FILES) {
     try { execSync(`node --check ${f}`, { stdio: 'pipe' }); ok(`${f} passes node --check`); }
     catch (e) { fail(`${f}: ${e.stderr?.toString() || e.message}`); }
@@ -111,7 +111,7 @@ for (const [id, lesson] of Object.entries(COURSE_DATA.levels.beginner.lessons)) 
     let am;
     const peAnimRe = new RegExp(animRe.source, 'g');
     while ((am = peAnimRe.exec(pe)) !== null) animTypes.add(am[1]);
-    const KNOWN_ANIMS = new Set(['policy-flow', 'rbac-abac-compare', 'default-deny-sim', 'rego-playground', 'cedar-sim', 'openfga-graph', 'data-masking-sim', 'auth-patterns']);
+    const KNOWN_ANIMS = new Set(['policy-flow', 'rbac-abac-compare', 'default-deny-sim', 'rego-playground', 'cedar-sim', 'openfga-graph', 'data-masking-sim', 'auth-patterns', 'policy-gym']);
     for (const { level, id } of extraLessons) {
         if (peQuizIds.has(id)) ok(`${id}: has quiz block (>=8 enforced by validate-lessons.mjs)`);
         else fail(`${id}: no quiz block found in practical-examples.js`);
@@ -165,8 +165,20 @@ if (!pw) {
                         const n = window.quiz.activeCount;
                         for (let i = 0; i < n; i++) {
                             const q = window.quiz._origQuestion(i);
-                            const correctOrig = q.options.findIndex(o => o.isCorrect);
-                            window.quiz.userAnswers[i] = window.quiz.optionOrder[i].indexOf(correctOrig);
+                            const optMap = window.quiz.optionOrder[i]; // display index -> original index
+                            const qtype = q.type || 'multiple-choice';
+                            if (qtype === 'multi-select') {
+                                // every correct option, expressed as display indices
+                                window.quiz.userAnswers[i] = q.options
+                                    .map((o, oi) => (o.isCorrect ? optMap.indexOf(oi) : -1))
+                                    .filter((d) => d >= 0);
+                            } else if (qtype === 'ordering') {
+                                // display indices arranged in authored (correct) order
+                                window.quiz.userAnswers[i] = q.options.map((_, oi) => optMap.indexOf(oi));
+                            } else {
+                                const correctOrig = q.options.findIndex(o => o.isCorrect);
+                                window.quiz.userAnswers[i] = optMap.indexOf(correctOrig);
+                            }
                         }
                         window.quiz.endQuiz();
                         if (window.quiz.score !== 100) out.quizErrs.push(`${id}: all-correct run scored ${window.quiz.score}`);

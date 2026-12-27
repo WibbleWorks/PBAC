@@ -25,7 +25,10 @@ jobs:
       - name: node --check on all source
         run: |
           set -e
-          for f in pbac-animations.js quiz-system.js course-data.js practical-examples.js main.js; do
+          for f in versions.js pbac-animations.js quiz-system.js course-data.js practical-examples.js main.js sw.js; do
+            node --check "$f" && echo "OK: $f"
+          done
+          for f in scripts/*.mjs scripts/*.js tests/*.mjs; do
             node --check "$f" && echo "OK: $f"
           done
 
@@ -52,6 +55,41 @@ jobs:
           node-version: '20'
       - name: Freshness check
         run: node scripts/check-freshness.mjs
+
+  rego-snippets:
+    # Council round 3 follow-up (Phase 3 Task 2): compile every taught Rego
+    # module with `opa check` (YAML ConstraintTemplates included). Uses the
+    # pinned OPA version from versions.js so CI and the course agree.
+    name: Taught Rego compiles (opa check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Download pinned OPA
+        run: |
+          VER=$(node -p "require('./versions.js').opa")
+          curl -sL -o opa "https://openpolicyagent.org/downloads/v${VER}/opa_linux_amd64"
+          chmod +x opa
+          ./opa version | head -1
+      - name: Check taught Rego snippets
+        env:
+          OPA_BIN: ./opa
+        run: node scripts/check-rego-snippets.mjs
+
+  simulator-tests:
+    # Phase 3 Task 3: unit tests for the simulator verdict functions
+    # (pbac-animations.js) — lesson<->simulator drift becomes a build failure.
+    name: Simulator verdict unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run simulator tests
+        run: node tests/simulators.mjs
 
   upstream-drift:
     # Non-blocking report: how far behind each versions.js pin the upstream
@@ -92,6 +130,8 @@ jobs:
           node-version: '20'
       - name: coverage
         run: node scripts/check-concept-coverage.mjs
+      - name: concept registry drift
+        run: node scripts/build-concepts.mjs --check
 
   smoke:
     name: Browser smoke test
@@ -130,7 +170,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [syntax, version-pin-lint, freshness, schema-validate, concept-coverage, smoke, a11y]
+    needs: [syntax, version-pin-lint, freshness, rego-snippets, simulator-tests, schema-validate, concept-coverage, smoke, a11y]
     runs-on: ubuntu-latest
     permissions:
       pages: write

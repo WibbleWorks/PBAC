@@ -222,8 +222,16 @@ console.log(`LESSON SCHEMA VALIDATION PASSED (${pass} lessons valid against docs
                 console.error(`  FAIL: ${id}: passingScore ${quiz.passingScore} unreachable with sampleSize 5`); semFail++;
             }
             (quiz.questions || []).forEach((q, i) => {
-                const correct = (q.options || []).filter(o => o.isCorrect === true).length;
-                if (correct !== 1) { console.error(`  FAIL: ${id} q${i + 1}: ${correct} correct options (need exactly 1)`); semFail++; }
+                const opts = q.options || [];
+                const correct = opts.filter(o => o.isCorrect === true).length;
+                const qtype = q.type || 'multiple-choice';
+                // Type-aware shape (Phase 3 Task 5): multiple-choice = 4 options/1 correct;
+                // multi-select = 4 options/2-3 correct (all-or-nothing); ordering = 4
+                // options all isCorrect (authored array order is the correct sequence).
+                const shapeOk = opts.length === 4 && (
+                    qtype === 'multi-select' ? (correct >= 2 && correct <= 3) :
+                    qtype === 'ordering' ? correct === 4 : correct === 1);
+                if (!shapeOk) { console.error(`  FAIL: ${id} q${i + 1}: invalid ${qtype} shape (${opts.length} options / ${correct} correct)`); semFail++; }
                 if (!q.explanation || !String(q.explanation).trim()) { console.error(`  FAIL: ${id} q${i + 1}: empty explanation (review mode needs it)`); semFail++; }
                 if (!q.concept || !(lesson.concepts || []).includes(q.concept)) { console.error(`  FAIL: ${id} q${i + 1}: concept '${q.concept}' not in lesson concepts`); semFail++; }
             });

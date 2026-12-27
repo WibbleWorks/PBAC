@@ -77,7 +77,7 @@ await page.waitForTimeout(200);
 await audit('initial load (all lessons unlocked)');
 
 // 2. Navigate through 8 representative lessons (one per animation type)
-const sampleIds = ['access_control_intro', 'rbac_abac_rebac', 'default_deny', 'rego_foundations', 'cedar_foundations', 'openfga_foundations', 'immuta_policies', 'architecture_patterns'];
+const sampleIds = ['access_control_intro', 'rbac_abac_rebac', 'default_deny', 'rego_foundations', 'cedar_foundations', 'openfga_foundations', 'immuta_policies', 'architecture_patterns', 'testing_verification'];
 for (const id of sampleIds) {
     await page.evaluate((id) => {
         document.getElementById('placementOverlay')?.remove();
@@ -147,6 +147,22 @@ const liveOk = await page.evaluate(() => {
 });
 if (liveOk) ok('Policy Lab live region present (aria-live polite, role status)');
 else fail('Policy Lab live region missing — canvas verdicts are screen-reader invisible');
+
+// 3e. Glossary + keyboard-shortcuts modals (Phase 3 additions). The glossary
+// list is a scrollable region — it must be keyboard-focusable (tabindex=0).
+await page.evaluate(() => {
+    document.getElementById('placementOverlay')?.remove();
+    window.course._toggleGlossary(true);
+});
+await page.waitForTimeout(200);
+await audit('glossary modal');
+await page.evaluate(() => {
+    window.course._toggleGlossary(false);
+    window.course._toggleShortcutModal(true);
+});
+await page.waitForTimeout(200);
+await audit('shortcuts modal');
+await page.evaluate(() => { window.course._toggleShortcutModal(false); });
 
 // 4. Mobile viewport (<=900px triggers the drawer nav)
 await page.setViewportSize({ width: 375, height: 700 });

@@ -5,7 +5,7 @@
 // startAnimation(type, data), stopAnimation(), resetAnimation(), drawFrame().
 
 class PBACAnimations {
-    constructor() {
+    constructor(options = {}) {
         this.canvas = null;
         this.ctx = null;
         this.animationContainer = null;
@@ -58,7 +58,61 @@ class PBACAnimations {
         this.maskRole = 'analyst';
         this.authPattern = 'sidecar';
 
-        this.init();
+        // Phase 3 Task 8: "fix the broken policy" gym — a deliberately flawed
+        // policy per scenario; the learner picks the flaw, then the canvas
+        // shows the exploit request and the verdict before/after the fix.
+        this.gymScenario = 0;
+        this.gymChoice = null;
+        this.gymScenarios = [
+            {
+                label: 'Public carve-out too broad',
+                policy: ['default allow := false', 'allow if {', '  input.request.path[0] == "public"', '}'],
+                choices: [
+                    'The policy has no default allow := false',
+                    'The path check allows every method — DELETE /public/... too',
+                    'path[0] is not valid Rego syntax',
+                    'The policy is actually fine'
+                ],
+                answer: 1,
+                exploit: 'DELETE /public/health as an unauthenticated caller',
+                broken: 'ALLOW (exploit)',
+                fixed: 'DENY',
+                fixNote: 'Fix: require method == GET and an exact allowlisted path.'
+            },
+            {
+                label: 'Default allow with a deny list',
+                policy: ['default allow := true', 'deny if {', '  input.jwt.roles == []', '}'],
+                choices: [
+                    'Default should be false — any role the deny rules did not anticipate is allowed',
+                    'deny rules are not valid Rego syntax',
+                    'The JWT expiry check is missing from the body',
+                    'No flaw — the deny list covers every bad case'
+                ],
+                answer: 0,
+                exploit: 'A role the deny list never enumerated reaches /private/report',
+                broken: 'ALLOW (exploit)',
+                fixed: 'DENY',
+                fixNote: 'Fix: default allow := false; permit by explicit exception.'
+            },
+            {
+                label: 'Tenant compare missing',
+                policy: ['allow if {', '  input.jwt.role == "analyst"', '  input.request.method == "GET"', '  input.request.path[0] == "payments"', '}'],
+                choices: [
+                    'GET requests are always safe to allow',
+                    'An analyst can read every tenant — no claim-vs-header tenant equality check',
+                    'The role check is redundant',
+                    'path[0] should be path[1]'
+                ],
+                answer: 1,
+                exploit: 'Analyst (tenant t1) GETs /payments/123 with x-tenant: t2',
+                broken: 'ALLOW (exploit)',
+                fixed: 'DENY',
+                fixNote: 'Fix: lower(claim.tenant) == lower(header x-tenant), plus a cross-tenant deny-test.'
+            }
+        ];
+
+        // options.noInit lets unit tests read the scenario tables without a DOM (tests/simulators.mjs)
+        if (!(options && options.noInit)) this.init();
     }
 
     init() {
@@ -112,6 +166,8 @@ class PBACAnimations {
         this.compareMode = 'rbac';
         this.denyRules = true;
         this.maskRole = 'analyst';
+        this.gymScenario = 0;
+        this.gymChoice = null;
         this.updateControls(this.currentAnimation);
         this.drawFrame();
     }
@@ -181,6 +237,18 @@ class PBACAnimations {
                         <option value="gateway">Gateway</option>
                         <option value="middleware">Middleware</option>
                     </select>`;
+            case 'policy-gym':
+                return base + `
+                    <select onchange="animations.setGymScenario(parseInt(this.value,10))" aria-label="Broken policy scenario">
+                        ${this.gymScenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('')}
+                    </select>
+                    <div style="display:flex; flex-direction:column; gap:0.25rem; width:100%; margin-top:0.25rem;">
+                        ${this.gymScenarios[this.gymScenario].choices.map((c, i) => {
+                            const letter = String.fromCharCode(65 + i);
+                            const safe = String(c).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                            return `<button class="btn-small" onclick="animations.setGymChoice(${i})" style="text-align:left;" aria-label="${letter}. ${safe}">${letter}. ${c}</button>`;
+                        }).join('')}
+                    </div>`;
             default:
                 return base;
         }
@@ -196,6 +264,8 @@ class PBACAnimations {
     setFgaScenario(i) { this.fgaScenario = i; this.drawFrame(); }
     setMaskRole(v) { this.maskRole = v; this.drawFrame(); }
     setAuthPattern(v) { this.authPattern = v; this.drawFrame(); }
+    setGymScenario(i) { this.gymScenario = i; this.gymChoice = null; this.updateControls('policy-gym'); this.drawFrame(); }
+    setGymChoice(i) { this.gymChoice = i; this.drawFrame(); }
 
     // ---- copy scenario (Task 11 of the Dec 2026 remediation plan) -----------
     // Dump the exact input the canvas is evaluating so learners can reproduce
@@ -298,6 +368,7 @@ class PBACAnimations {
             case 'openfga-graph': this.drawFga(ctx, W, H); break;
             case 'data-masking-sim': this.drawMasking(ctx, W, H); break;
             case 'auth-patterns': this.drawPatterns(ctx, W, H); break;
+            case 'policy-gym': this.drawGym(ctx, W, H); break;
             default: this.drawFallback(ctx, W, H);
         }
     }
@@ -371,17 +442,11 @@ class PBACAnimations {
 
     drawDenySim(ctx, W, H) {
         const s = this.denyScenarios[this.denyScenario];
-        let verdict, reason;
-        if (!this.denyRules) { verdict = 'ALLOW (no default-deny!)'; reason = 'Without default deny, unmatched requests fall through to ALLOW.'; }
-        else if (s.admin) { verdict = 'ALLOW'; reason = 'Matched rule: admin may read.'; }
-        else if (s.owner && s.mfa) { verdict = 'ALLOW'; reason = 'Matched rule: owner + MFA may edit.'; }
-        else if (s.owner) { verdict = 'DENY'; reason = 'Owner but no MFA -> no rule matches -> default deny.'; }
-        else { verdict = 'DENY'; reason = 'No rule matches stranger -> default deny.'; }
+        const { verdict, reason, ok } = denyVerdict(s, this.denyRules);
         ctx.fillStyle = '#e2e8f0'; ctx.font = '600 13px system-ui';
         ctx.fillText('Request: ' + s.label, 12, 48);
         ctx.font = '12px system-ui'; ctx.fillStyle = '#94a3b8';
         ctx.fillText(`default allow := ${this.denyRules ? 'false (deny-closed)' : 'true (DANGEROUS)'}`, 12, 72);
-        const ok = verdict.startsWith('ALLOW') && this.denyRules;
         ctx.fillStyle = ok ? '#22c55e' : '#ef4444'; ctx.font = '700 22px system-ui';
         ctx.fillText('verdict: ' + verdict, 12, 110);
         ctx.fillStyle = '#c5d4e3'; ctx.font = '12px system-ui';
@@ -393,15 +458,7 @@ class PBACAnimations {
 
     drawRego(ctx, W, H) {
         const s = this.regoScenarios[this.regoScenario];
-        // Exactly Lesson 7's three rules (package demo), including the
-        // URL→group derivation: teamName := concat("", ["Team", teamId]).
-        const derived = 'Team' + (s.teamId || '123');
-        const fullAllow = s.roles.includes('api-full');
-        const readAllow = s.method === 'GET' && s.roles.includes('api-read');
-        const teamAllow = (s.method === 'GET' || s.method === 'PUT') && s.groups.includes(derived);
-        const allow = fullAllow || readAllow || teamAllow;
-        const which = fullAllow ? 'Matched "api-full" rule.' : readAllow ? 'Matched "api-read" GET rule.' : teamAllow ? 'Matched team-membership rule (' + derived + ' derived from URL).' : '';
-        const miss = !allow && (s.method === 'GET' || s.method === 'PUT') && s.groups.length ? ' Derived ' + derived + ' from URL not in groups — the IDOR-closing derivation.' : '';
+        const { allow, which, miss } = regoVerdict(s);
         ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px system-ui';
         ctx.fillText('package demo  |  default allow := false', 12, 48);
         ctx.fillStyle = '#94a3b8'; ctx.font = '12px monospace';
@@ -421,19 +478,7 @@ class PBACAnimations {
 
     drawCedar(ctx, W, H) {
         const s = this.cedarScenarios[this.cedarScenario];
-        // Missing-attribute path: owner unknown -> evaluation error, the
-        // owner-scoped policy is skipped, default-deny follows. Lesson 8 Q6.
-        const missingOwner = (s.owner === null || s.owner === undefined);
-        // Exactly Lesson 8's three policies:
-        const p1 = !missingOwner && s.principal === 'alice' && s.action === 'view' && s.photo === 'VacationPhoto94.jpg';
-        const p2 = !missingOwner && s.action === 'editPhoto' && s.principal === s.owner;
-        const forbid = !missingOwner && s.priv && s.principal !== s.owner;
-        const decision = !missingOwner && (p1 || p2) && !forbid ? 'Allow' : 'Deny';
-        const which = missingOwner ? 'owner attribute missing: evaluation error, policy skipped -> default deny. Check errors diagnostics + schema (Lesson 8).'
-            : forbid ? 'F (private-forbid) matches and is not escaped -> forbid wins.'
-            : p1 ? 'P1 (alice-only view permit) matches, no forbid.'
-            : p2 ? 'P2 (owner editPhoto permit) matches, owner escapes the forbid.'
-            : 'No permit matches (bob has no view permit on this photo).';
+        const { decision, which } = cedarVerdict(s);
         ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px system-ui';
         ctx.fillText('P1 permit: alice view VacationPhoto94.jpg', 12, 48);
         ctx.fillText('P2 permit: owner editPhoto (when owner==principal)', 12, 66);
@@ -455,7 +500,7 @@ class PBACAnimations {
         // [user, team#member] or editor; editor implies viewer (concentric);
         // team membership resolves transitively. s.result stays as the
         // documented expectation — a mismatch would flag model/canvas drift.
-        const computed = this.fgaCheck(s.check, s.tuples);
+        const computed = fgaCheck(s.check, s.tuples);
         const result = computed;
         ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px system-ui';
         ctx.fillText('model: type document { viewer: [user] or editor }', 12, 48);
@@ -469,37 +514,6 @@ class PBACAnimations {
         if (computed !== s.result) this.announce('Drift warning: computed ' + computed + ' differs from documented ' + s.result + '.');
         ctx.fillStyle = '#64748b'; ctx.font = '11px system-ui';
         ctx.fillText('OpenFGA: viewer defined as editor => concentric inherit.', 12, H - 16);
-    }
-
-    fgaCheck(check, tuples) {
-        const parts = String(check).trim().split(/\s+/);
-        if (parts.length < 3) return false;
-        const subject = parts[0], relation = parts[1], object = parts.slice(2).join(' ');
-        const edges = tuples.map(t => {
-            const p = String(t).trim().split(/\s+/);
-            return { s: p[0], r: p[1], o: p.slice(2).join(' ') };
-        });
-        const has = (s, r, o) => edges.some(e => e.s === s && e.r === r && e.o === o);
-        const isMember = (team, user, depth) => {
-            if (depth > 4) return false;
-            if (has(team, 'member', user)) return true;
-            return edges.some(e => e.s === team && e.r === 'member' && String(e.o).startsWith('team:') && isMember(e.o, user, depth + 1));
-        };
-        const can = (s, rel, o, seen, depth) => {
-            if (depth > 6) return false;
-            const key = s + '|' + rel + '|' + o;
-            if (seen.includes(key)) return false;
-            seen.push(key);
-            if (has(s, rel, o)) return true;
-            if (rel === 'viewer' && can(s, 'editor', o, seen, depth + 1)) return true;
-            for (const e of edges) {
-                if (e.o === o && (e.r === rel || (rel === 'viewer' && e.r === 'editor')) && String(e.s).startsWith('team:')) {
-                    if (isMember(e.s, s, 0)) return true;
-                }
-            }
-            return false;
-        };
-        return can(subject, relation, object, [], 0);
     }
 
     drawMasking(ctx, W, H) {
@@ -540,6 +554,34 @@ class PBACAnimations {
         this.announce('Enforcement pattern ' + this.authPattern + ': ' + p.join('; '));
     }
 
+    // Phase 3 Task 8: "fix the broken policy" gym. Shows a flawed policy,
+    // the learner picks the flaw (controls), then the canvas names the
+    // exploit request and the verdict flip (broken ALLOW -> fixed DENY).
+    drawGym(ctx, W, H) {
+        const s = this.gymScenarios[this.gymScenario];
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px system-ui';
+        ctx.fillText('Broken policy:', 12, 42);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '12px monospace';
+        s.policy.forEach((l, i) => ctx.fillText(l, 16, 60 + i * 16));
+        const y = 60 + s.policy.length * 16 + 10;
+        if (this.gymChoice === null) {
+            ctx.fillStyle = '#c5d4e3'; ctx.font = '12px system-ui';
+            this.wrap(ctx, 'Pick the flaw from the choices above.', 12, y + 10, W - 24, 16);
+            this.announce('Policy gym: ' + s.label + '. Pick the flaw from the choices above.');
+        } else {
+            const ok = this.gymChoice === s.answer;
+            ctx.fillStyle = ok ? '#22c55e' : '#ef4444'; ctx.font = '700 14px system-ui';
+            ctx.fillText(ok ? '✓ Correct — that is the flaw.' : '✗ Not quite — try another choice.', 12, y + 12);
+            if (ok) {
+                ctx.fillStyle = '#c5d4e3'; ctx.font = '12px system-ui';
+                this.wrap(ctx, 'Exploit: ' + s.exploit + ' -> broken verdict: ' + s.broken + '. ' + s.fixNote + ' Then: ' + s.fixed + '.', 12, y + 34, W - 24, 16);
+            }
+            this.announce('Policy gym: ' + s.label + ' — ' + (ok ? 'correct. ' + s.fixNote : 'not quite — try another choice.'));
+        }
+        ctx.fillStyle = '#64748b'; ctx.font = '11px system-ui';
+        ctx.fillText('Gym: find the flaw, then prove the exploit request flips to DENY.', 12, H - 14);
+    }
+
     drawFallback(ctx, W, H) {
         ctx.fillStyle = '#94a3b8'; ctx.font = '12px system-ui';
         ctx.fillText('Unknown visualizer. Content and quiz still work.', 12, 60);
@@ -564,9 +606,92 @@ class PBACAnimations {
     }
 }
 
-window.animations = new PBACAnimations();
+// ---- Pure verdict functions (Phase 3 Task 3: unit-tested by tests/simulators.mjs) ----
+// Extracted from the draw* methods so the lesson<->simulator verdict logic is
+// tested directly in CI (drift becomes a build failure, not a manual review find).
 
-// Export for module usage
+function denyVerdict(s, denyRules) {
+    let verdict, reason;
+    if (!denyRules) { verdict = 'ALLOW (no default-deny!)'; reason = 'Without default deny, unmatched requests fall through to ALLOW.'; }
+    else if (s.admin) { verdict = 'ALLOW'; reason = 'Matched rule: admin may read.'; }
+    else if (s.owner && s.mfa) { verdict = 'ALLOW'; reason = 'Matched rule: owner + MFA may edit.'; }
+    else if (s.owner) { verdict = 'DENY'; reason = 'Owner but no MFA -> no rule matches -> default deny.'; }
+    else { verdict = 'DENY'; reason = 'No rule matches stranger -> default deny.'; }
+    return { verdict, reason, ok: verdict.startsWith('ALLOW') && denyRules };
+}
+
+function regoVerdict(s) {
+    // Exactly Lesson 7's three rules (package demo), including the
+    // URL->group derivation: teamName := concat("", ["Team", teamId]).
+    const derived = 'Team' + (s.teamId || '123');
+    const fullAllow = s.roles.includes('api-full');
+    const readAllow = s.method === 'GET' && s.roles.includes('api-read');
+    const teamAllow = (s.method === 'GET' || s.method === 'PUT') && s.groups.includes(derived);
+    const allow = fullAllow || readAllow || teamAllow;
+    const which = fullAllow ? 'Matched "api-full" rule.' : readAllow ? 'Matched "api-read" GET rule.' : teamAllow ? 'Matched team-membership rule (' + derived + ' derived from URL).' : '';
+    const miss = !allow && (s.method === 'GET' || s.method === 'PUT') && s.groups.length ? ' Derived ' + derived + ' from URL not in groups — the IDOR-closing derivation.' : '';
+    return { allow, derived, which, miss };
+}
+
+function cedarVerdict(s) {
+    // Exactly Lesson 8's three policies: P1 alice-only view of
+    // VacationPhoto94.jpg, P2 owner editPhoto, F private-forbid unless owner.
+    // Missing-attribute path: owner unknown -> evaluation error, the
+    // owner-scoped policy is skipped, default-deny follows (Lesson 8 Q6).
+    const missingOwner = (s.owner === null || s.owner === undefined);
+    const p1 = !missingOwner && s.principal === 'alice' && s.action === 'view' && s.photo === 'VacationPhoto94.jpg';
+    const p2 = !missingOwner && s.action === 'editPhoto' && s.principal === s.owner;
+    const forbid = !missingOwner && s.priv && s.principal !== s.owner;
+    const decision = !missingOwner && (p1 || p2) && !forbid ? 'Allow' : 'Deny';
+    const which = missingOwner ? 'owner attribute missing: evaluation error, policy skipped -> default deny. Check errors diagnostics + schema (Lesson 8).'
+        : forbid ? 'F (private-forbid) matches and is not escaped -> forbid wins.'
+        : p1 ? 'P1 (alice-only view permit) matches, no forbid.'
+        : p2 ? 'P2 (owner editPhoto permit) matches, owner escapes the forbid.'
+        : 'No permit matches (bob has no view permit on this photo).';
+    return { decision, which, missingOwner, p1, p2, forbid };
+}
+
+function fgaCheck(check, tuples) {
+    const parts = String(check).trim().split(/\s+/);
+    if (parts.length < 3) return false;
+    const subject = parts[0], relation = parts[1], object = parts.slice(2).join(' ');
+    const edges = tuples.map(t => {
+        const p = String(t).trim().split(/\s+/);
+        return { s: p[0], r: p[1], o: p.slice(2).join(' ') };
+    });
+    const has = (s, r, o) => edges.some(e => e.s === s && e.r === r && e.o === o);
+    const isMember = (team, user, depth) => {
+        if (depth > 4) return false;
+        if (has(team, 'member', user)) return true;
+        return edges.some(e => e.s === team && e.r === 'member' && String(e.o).startsWith('team:') && isMember(e.o, user, depth + 1));
+    };
+    const can = (s, rel, o, seen, depth) => {
+        if (depth > 6) return false;
+        const key = s + '|' + rel + '|' + o;
+        if (seen.includes(key)) return false;
+        seen.push(key);
+        if (has(s, rel, o)) return true;
+        if (rel === 'viewer' && can(s, 'editor', o, seen, depth + 1)) return true;
+        for (const e of edges) {
+            if (e.o === o && (e.r === rel || (rel === 'viewer' && e.r === 'editor')) && String(e.s).startsWith('team:')) {
+                if (isMember(e.s, s, 0)) return true;
+            }
+        }
+        return false;
+    };
+    return can(subject, relation, object, [], 0);
+}
+
+// Phase 3 Task 8: pure verdict for the policy gym (choice -> correct?)
+function gymVerdict(s, choice) {
+    const correct = choice !== null && choice !== undefined && choice === s.answer;
+    return { correct, exploit: s.exploit, broken: s.broken, fixed: s.fixed, fixNote: s.fixNote };
+}
+
+if (typeof window !== 'undefined') window.animations = new PBACAnimations();
+
+// Export for module usage + pure functions for tests
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = PBACAnimations;
+    module.exports.simulators = { denyVerdict, regoVerdict, cedarVerdict, fgaCheck, gymVerdict };
 }
