@@ -72,10 +72,14 @@ class QuizSystem {
     // Resets ALL quiz state: activeCount/_lastScore/score/weakConcepts would
     // otherwise leak a previous lesson's sampled review into a cleared panel.
     cancelQuiz() {
+        this._flushQuestionTime && this._flushQuestionTime();
         if (this.timer) {
             clearInterval(this.timer);
             this.timer = null;
         }
+        this.questionTimes = [];
+        this._shownIdx = null;
+        this._shownAt = null;
         this.currentQuiz = null;
         this.currentQuestionIndex = 0;
         this.userAnswers = [];
@@ -84,6 +88,10 @@ class QuizSystem {
         this.questionOrder = [];
         this.optionOrder = [];
         this.orderState = [];
+        // Phase 3 Task 6: per-question timing (ms) for discrimination data.
+        this.questionTimes = [];
+        this._shownIdx = null;
+        this._shownAt = null;
         this.activeCount = null;
         this.score = 0;
         this.weakConcepts = [];
@@ -139,6 +147,10 @@ class QuizSystem {
         // orderState[i] = current arrangement (display indices) for ordering
         // questions; starts as the displayed (shuffled) order.
         this.orderState = this.optionOrder.map(m => m.map((_, i) => i));
+        // Per-question time accumulation (ms), aligned with display order
+        this.questionTimes = new Array(sampleN).fill(0);
+        this._shownIdx = null;
+        this._shownAt = null;
 
         // Start timer
         this.startTime = Date.now();
@@ -188,8 +200,18 @@ class QuizSystem {
         }
     }
 
+    // Phase 3 Task 6: flush elapsed time into the previously shown question.
+    _flushQuestionTime() {
+        if (this._shownAt !== null && this._shownIdx !== null && this._shownIdx < this.questionTimes.length) {
+            this.questionTimes[this._shownIdx] += Date.now() - this._shownAt;
+        }
+        this._shownAt = null;
+        this._shownIdx = null;
+    }
+
     displayQuestion() {
         if (!this.currentQuiz) return;
+        this._flushQuestionTime();
 
         const question = this._origQuestion(this.currentQuestionIndex);
         const questionElement = document.getElementById('quizQuestion');
@@ -222,6 +244,9 @@ class QuizSystem {
             // Add click handlers (this will rebuild the options HTML and add event listeners)
             this.addOptionHandlers();
         }
+        // start the clock on this question (flushed when display changes or quiz ends)
+        this._shownIdx = this.currentQuestionIndex;
+        this._shownAt = Date.now();
     }
 
     _escAttr(s) {
@@ -451,6 +476,8 @@ class QuizSystem {
             clearInterval(this.timer);
             this.timer = null;
         }
+        // Phase 3 Task 6: account for the currently-shown question's time
+        this._flushQuestionTime();
 
         // Deduplicate weak concepts (single source of truth is the click handler)
         const weakConcepts = [...new Set(this.weakConcepts)];
@@ -522,9 +549,10 @@ class QuizSystem {
                 score: finalScore,
                 dur: this.startTime ? Math.max(0, Math.round((Date.now() - this.startTime) / 1000)) : null,
                 n: totalQuestions,
+                // t = seconds spent on that display question (Phase 3 Task 6)
                 q: userOriginalAnswers.map((a, i) => a
-                    ? { q: a.origQuestionIdx, c: a.correct ? 1 : 0, p: a.origOptionIdx }
-                    : { q: this.questionOrder[i], c: 0, p: null })
+                    ? { q: a.origQuestionIdx, c: a.correct ? 1 : 0, p: a.origOptionIdx, t: Math.round((this.questionTimes[i] || 0) / 1000) }
+                    : { q: this.questionOrder[i], c: 0, p: null, t: Math.round((this.questionTimes[i] || 0) / 1000) })
             });
             if (this.attempts.length > this._maxAttempts) {
                 this.attempts = this.attempts.slice(-this._maxAttempts);
