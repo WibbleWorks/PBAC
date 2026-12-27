@@ -91,6 +91,9 @@ function check(name, cond, detail = '') {
 {
     const { gymVerdict } = PBACAnimations.simulators;
     check('gym has at least 3 scenarios', inst.gymScenarios.length >= 3);
+    // scenario 1 (public carve-out) must still declare default-deny so the
+    // only flaw is the path/method check (council round 1, seat A)
+    check('gym scenario 0 declares default allow := false', inst.gymScenarios[0].policy[0] === 'default allow := false');
     inst.gymScenarios.forEach((s, i) => {
         check(`gym scenario ${i} answer in range`, s.answer >= 0 && s.answer < s.choices.length);
         check(`gym scenario ${i} has ${inst.gymScenarios[i].choices.length} choices`, s.choices.length === 4);

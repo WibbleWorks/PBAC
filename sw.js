@@ -1,7 +1,9 @@
 // PBAC Training Course — service worker (Phase 3 Task 7: PWA/offline).
-// Cache-first shell for the static course assets. Lesson and quiz data are
-// inline JS (GR-5) so caching the assets below makes the whole course
-// available offline after first load. Registered from main.js on http/https.
+// Network-first, cache-fallback for the static course assets: online learners
+// always get current content, offline learners use the cached shell. Lesson
+// and quiz data are inline JS (GR-5) so caching the assets below makes the
+// whole course available offline after first load. Registered from main.js on
+// http/https.
 
 const CACHE = 'pbac-course-v2';
 const ASSETS = [

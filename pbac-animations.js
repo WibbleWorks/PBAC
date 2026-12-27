@@ -66,7 +66,7 @@ class PBACAnimations {
         this.gymScenarios = [
             {
                 label: 'Public carve-out too broad',
-                policy: ['allow if {', '  input.request.path[0] == "public"', '}'],
+                policy: ['default allow := false', 'allow if {', '  input.request.path[0] == "public"', '}'],
                 choices: [
                     'The policy has no default allow := false',
                     'The path check allows every method — DELETE /public/... too',
