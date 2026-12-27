@@ -3862,6 +3862,29 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                     </tbody>
                 </table>
             </div>
+
+            <div class="lesson-section">
+                <h3>🧾 Decision-diff tool + PCI mapping</h3>
+                <p><strong>Decision-diff, runnable:</strong> the course ships <code>scripts/decision-diff.mjs</code> — replay a corpus of inputs through an old and a new policy bundle and print every flipped verdict (with deny→allow / allow→deny direction). Use it for the rubric row-7 decision-diff file and for engine bumps (Lesson 14):</p>
+                ${createCodeBlock(`# one line per flipped verdict; --fail-on-flip makes CI exit 2 on any flip
+node scripts/decision-diff.mjs \\
+  --old evidence/bundle-old.tar.gz --new evidence/bundle-new.tar.gz \\
+  --inputs inputs/ --query data.authz.allow --fail-on-flip`, 'bash', 'scripts/decision-diff.mjs — the decision-diff artifact, shipped in the repo')}
+                <p><strong>Compliance hook — PCI DSS 4.0 requirement 7:</strong> "restrict access to system components and cardholder data to only those individuals whose job requires such access" maps directly onto this capstone's artefacts — versioned policy (who may), decision logs (who did), least-privilege tests. Policy artefacts <em>support</em> the control; scoping, assessment and periodic review remain yours.</p>
+            </div>
+
+            <div class="lesson-section">
+                <h3>✅ Pre-submission self-check</h3>
+                <ul>
+                    <li>Row 1 — default-deny set AND a "PDP-down → DENY" test log line captured.</li>
+                    <li>Row 2 — <code>opa test -v</code> green with named cross-tenant, stranger and garbage-input denies.</li>
+                    <li>Row 3 — Rego tenant seam test AND OpenFGA sharing test both green.</li>
+                    <li>Row 4 — share + revoke transcript with a cache-invalidation measurement.</li>
+                    <li>Row 5 — p50/p99 table states n≥100, warm+cold split, named tool and fail-closed timeout.</li>
+                    <li>Row 6 — rollback log with staging timestamps from a rehearsal, not steps on paper.</li>
+                    <li>Row 7 — decision-diff file attached, every flipped verdict justified in one line (<code>scripts/decision-diff.mjs</code> output).</li>
+                </ul>
+            </div>
             ${renderPolicyLab('Use the simulators to pre-validate each verdict before you build.')}
         `,
 
@@ -4027,6 +4050,19 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
                         <tr><td>7</td><td>Native-parity diff (3)</td><td>Generated code attached unreviewed</td><td>native-parity.diff reviewed line-by-line against the authored policy, drift noted or clean</td></tr>
                     </tbody>
                 </table>
+            </div>
+
+            <div class="lesson-section">
+                <h3>✅ Pre-submission self-check</h3>
+                <ul>
+                    <li>Row 1 — taxonomy + depth demo showing PII vs PII.SSN resolution and the same-depth tie-break.</li>
+                    <li>Row 2 — masking per-role transcript: analyst NULL vs auditor hash vs owner raw on one table.</li>
+                    <li>Row 3 — numeric fallback transcript shows a typed NULL (not a hash string).</li>
+                    <li>Row 4 — row-filter ANDing (two filters) plus OR-inside-one-policy demonstrated.</li>
+                    <li>Row 5 — guardrail merge: Always Required AND vs Share Responsibility OR against the same table.</li>
+                    <li>Row 6 — staged lockout transcript + <code>remediation.log</code> with the re-tag fix.</li>
+                    <li>Row 7 — <code>native-parity.diff</code> reviewed line-by-line; drift noted or clean.</li>
+                </ul>
             </div>
             ${renderPolicyLab('Preview every masking verdict in the simulator before implementing.')}
         `,
