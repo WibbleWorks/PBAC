@@ -87,7 +87,7 @@ function check(name, cond, detail = '') {
     check('fgaCheck transitive team membership', fgaCheck('dan viewer doc:Q3', ['team:eng member team:all', 'team:all member dan', 'team:eng editor doc:Q3']) === true);
 }
 
-// -- 5. Policy gym (Lesson 22) ----------------------------------------------
+// -- 5. Policy gym (Lesson 25) ----------------------------------------------
 {
     const { gymVerdict } = PBACAnimations.simulators;
     check('gym has at least 3 scenarios', inst.gymScenarios.length >= 3);

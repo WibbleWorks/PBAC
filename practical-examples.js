@@ -2356,7 +2356,7 @@ no_violations if { count(deny_run_as_root) == 0 }
 # The L5 review loop, productized:
 #   1. List unused-access findings for a role (action untouched for N days)
 #   2. Prune to the used set (Access Analyzer can draft a policy from recent activity)
-#   3. Re-justify exceptions with owner + expiry (the L29/L32 time-boxed pattern)
+#   3. Re-justify exceptions with owner + expiry (the L28/L32 time-boxed pattern)
 #   4. Repeat quarterly — decayed grants are breach surface with zero business value
 # NOTE: the simulator is a snapshot tool, NOT a testable decision API — the PBAC gap
 # this course keeps pointing at (synthesis: Lesson 18).`, 'bash', 'Unused-access findings: the least-privilege process, productized')}
@@ -2452,7 +2452,7 @@ no_violations if { count(deny_run_as_root) == 0 }
                         { text: "Convert the role to admin for simplicity", isCorrect: false },
                         { text: "Wait for the next audit cycle", isCorrect: false }
                     ],
-                    explanation: "Least privilege is a process: unused grants are breach surface with zero business value. The L29/L32 time-boxed-exception pattern applies to anything kept.",
+                    explanation: "Least privilege is a process: unused grants are breach surface with zero business value. The L28/L32 time-boxed-exception pattern applies to anything kept.",
                     difficulty: 2, concept: "Least-Privilege Loop"
                 },
                 {
@@ -3119,7 +3119,9 @@ CREATE ROW ACCESS POLICY dept_filter AS (dept STRING) RETURNS BOOLEAN ->
 ALTER TABLE orders ADD ROW ACCESS POLICY dept_filter ON (dept);
 
 -- Tag-based masking: attach the policy to a tag, then tag columns
--- (Snowflake Enterprise+ feature — confirm on your edition)
+-- (masking and row access policies are Snowflake Enterprise Edition+ — confirm on your edition)
+CREATE TAG PII;
+ALTER TAG PII SET MASKING POLICY pii_mask;
 ALTER TABLE customers MODIFY COLUMN ssn SET TAG PII = 'ssn';`, 'sql', 'Snowflake: masking policy + row access policy + tag-based attachment')}
             </div>
 
@@ -3152,7 +3154,7 @@ GRANT SELECT (id, title) ON docs TO analyst;`, 'sql', 'Postgres RLS: default-den
             <div class="lesson-section">
                 <h3>⚠️ Critical Review Notes</h3>
                 <ul>
-                    <li><strong>Native is default-deny only when you wire it that way:</strong> enabling RLS with <em>no</em> policy denies non-owners everything, but the table owner bypasses policies unless you <code>FORCE ROW LEVEL SECURITY</code>. Owners and service accounts are the classic bypass.</li>
+                    <li><strong>Native is default-deny only when you wire it that way:</strong> enabling RLS with <em>no</em> policy denies non-owners everything, but the table owner bypasses policies unless you <code>FORCE ROW LEVEL SECURITY</code>. Superusers and roles with <code>BYPASSRLS</code> bypass RLS regardless — keep them out of application paths. Owners and service accounts are the classic bypass.</li>
                     <li><strong>Session variables are per-connection:</strong> with a connection pooler, a session-scoped <code>SET app.tenant_id</code> leaks from one request to the next user. Use transaction-scoped <code>SET LOCAL</code> (or a per-request connection) and test pool reuse.</li>
                     <li><strong>Role membership is now the privilege:</strong> whoever can grant <code>AUDITOR</code> or edit the mapping table can unmask everything. Mapping tables and role grants need change control and review.</li>
                     <li><strong>Tags become policy inputs:</strong> tag-based masking is only as good as tag stewardship — a new PII column without its tag is unmasked. Deeper-tag-wins is a platform convention (Lesson 19's Immuta rule), not a universal law; verify each engine's precedence.</li>
@@ -3295,7 +3297,7 @@ GRANT SELECT (id, title) ON docs TO analyst;`, 'sql', 'Postgres RLS: default-den
                 <h3>🏞️ AWS Lake Formation: Fine-Grained Access on the Data Lake</h3>
                 <p>Lake Formation sits over S3-backed data in the Glue Data Catalog and grants at database / table / column granularity. Two mechanisms carry most of the weight:</p>
                 <ul>
-                    <li><strong>LF-Tags (tag-based access control):</strong> tags on catalog resources, with grant expressions like <code>tag:classification=PII</code> — one grant covers every resource carrying the tag.</li>
+                    <li><strong>LF-Tags (tag-based access control):</strong> tags on catalog resources, with grant expressions like <code>classification=PII</code> — one grant covers every resource carrying the tag.</li>
                     <li><strong>Data filters:</strong> combine a <em>row filter expression</em> with a <em>column subset</em> (include/exclude) and attach it to a table grant.</li>
                 </ul>
                 <p>Downstream engines (Athena, Redshift Spectrum, EMR Spark) honor the Lake Formation grants; IAM alone is not the fine-grained authority once a location is registered with Lake Formation — which is exactly the "two permission systems" trap to teach.</p>
@@ -3305,9 +3307,9 @@ GRANT SELECT (id, title) ON docs TO analyst;`, 'sql', 'Postgres RLS: default-den
                 <h3>🔎 BigQuery: Policy Tags, Authorized Views/Datasets, Row Access Policies</h3>
                 <ul>
                     <li><strong>Column-level security:</strong> a <strong>policy tag</strong> (in a Data Catalog taxonomy) on a column; readers need the <em>fine-grained reader</em> role on that tag. Tagging a column with a policy tag restricts who can read that column's data in query results.</li>
-                    <li><strong>Authorized views:</strong> a view in a separate dataset that runs with the view owner's access; granting <code>bigquery.dataViewer</code> on the view lets a consumer query it <em>without</em> direct access to the base table.</li>
-                    <li><strong>Authorized datasets:</strong> let a dataset's views/jobs read from a source dataset even though they have no direct table grants on it — the dataset-level equivalent of an authorized view.</li>
-                    <li><strong>Row-level access policies:</strong> <code>CREATE ROW ACCESS POLICY ... GRANT ... TO ... WHERE ...</code> filters rows per principal.</li>
+                    <li><strong>Authorized views:</strong> a view that is <em>authorized on the source dataset</em> — the view may query the source dataset's tables even though users who query the view have no direct access to those tables. Grant <code>bigquery.dataViewer</code> on the view, not on the base table.</li>
+                    <li><strong>Authorized datasets:</strong> let <em>views</em> in the authorized dataset read from the source dataset even though those views have no direct table grants on it — the dataset-level equivalent of an authorized view.</li>
+                    <li><strong>Row-level access policies:</strong> <code>CREATE ROW ACCESS POLICY ... GRANT TO (...) FILTER USING (...)</code> filters rows per principal.</li>
                 </ul>
             </div>
 
@@ -3378,24 +3380,24 @@ GRANT SELECT (id, title) ON docs TO analyst;`, 'sql', 'Postgres RLS: default-den
                     id: "q4", type: "multiple-choice",
                     question: "What is the security property of an authorized view?",
                     options: [
-                        { text: "A consumer can query the view without having direct access to the base table — the view runs with its owner's access", isCorrect: true },
+                        { text: "A consumer can query the view without direct access to the base table — the view itself is authorized on the source dataset", isCorrect: true },
                         { text: "The view copies the data into the consumer's dataset", isCorrect: false },
                         { text: "The view bypasses all IAM controls", isCorrect: false },
                         { text: "The view is publicly readable", isCorrect: false }
                     ],
-                    explanation: "Authorized views are a controlled elevation: grant on the view (which projects/filters) and not on the base table. Because it is an elevation, review who can query the view.",
+                    explanation: "In BigQuery an authorized view is authorized on the source dataset: the view can read the tables while consumers only hold dataViewer on the view. It is a controlled elevation — review who can query the view.",
                     difficulty: 2, concept: "Authorized Views and Datasets"
                 },
                 {
                     id: "q5", type: "multiple-choice",
                     question: "An authorized-dataset grant links a source dataset to an analytics dataset. What does it allow?",
                     options: [
-                        { text: "Views/jobs in the analytics dataset can read the source dataset without direct table grants on it", isCorrect: true },
+                        { text: "Views in the analytics dataset can read the source dataset without direct table grants on it", isCorrect: true },
                         { text: "Any user can read raw tables in the source dataset", isCorrect: false },
                         { text: "It deletes the source dataset's IAM policy", isCorrect: false },
                         { text: "It publishes the source dataset to the public", isCorrect: false }
                     ],
-                    explanation: "Authorized datasets are the dataset-level version of authorized views: cross-dataset access for the authorized dataset's views/jobs, not blanket access for users.",
+                    explanation: "Authorized datasets are the dataset-level version of authorized views: views in the authorized dataset can read the source dataset; it is not blanket access for users or arbitrary jobs.",
                     difficulty: 3, concept: "Authorized Views and Datasets"
                 },
                 {
@@ -4334,7 +4336,7 @@ test_admin_full_access if {
         content: `
             <div class="lesson-section">
                 <h3>⏳ Standing Access Is the Default Failure</h3>
-                <p>The most dangerous grant is the one nobody has to ask for again. <strong>Just-in-time (JIT) elevation</strong> flips the model: access starts closed, the user requests it, an approval decides, the grant is time-boxed, and it auto-expires. Azure Privileged Identity Management (PIM) is the best-known shape; IAM Identity Center temporary access and Google Privileged Access Manager implement the same pattern. Conditions usually attach: MFA, ticket reference, justification, maximum duration.</p>
+                <p>The most dangerous grant is the one nobody has to ask for again. <strong>Just-in-time (JIT) elevation</strong> flips the model: access starts closed, the user requests it, an approval decides, the grant is time-boxed, and it auto-expires. Azure Privileged Identity Management (PIM) is the best-known shape; Google Privileged Access Manager implements the same pattern, and on AWS the open-source TEAM solution adds a temporary-elevation approval workflow. Conditions usually attach: MFA, ticket reference, justification, maximum duration.</p>
             </div>
 
             <div class="lesson-section">
@@ -4354,20 +4356,22 @@ test_admin_full_access if {
             <div class="lesson-section">
                 <h3>⚖️ Separation of Duties (SoD) as a Policy Constraint</h3>
                 <p>SoD says no single identity may hold a conflicting combination of duties — e.g. "create vendor" and "approve payment", or "deploy to production" and "approve the change". Encode it as an explicit constraint: <code>deny if holding(role_a) and holding(role_b)</code>. Check it at grant time and <em>continuously</em> across role assignments and entitlements (SoD analysis), because conflicts can arrive through role composition rather than a single grant.</p>
-                ${createCodeBlock(`# SoD as a policy constraint (Rego shape)
+                ${createCodeBlock(`# SoD as a policy constraint (Rego shape) — default-deny; the REQUESTED role is part of the check
 package sod
 
 default allow := false
 
-# Allow a grant unless the identity holds a conflicting duty
+# Allow a grant only when the user's held roles + the requested role
+# contain no conflicting pair (so requesting the conflicting role is denied)
 allow if {
-  not conflict(input.user.roles)
+  roles := array.concat(object.get(input.user, "roles", []), [input.request.role])
+  not conflict(roles)
 }
 
 conflict(roles) if {
   "vendor_creator" in roles
   "payment_approver" in roles
-}`, 'rego', 'SoD as an explicit prohibit rule — evaluated at grant time and continuously')}
+}`, 'rego', 'SoD: default-deny grant check including the requested role — test the missing-input deny too')}
             </div>
 
             <div class="lesson-section">
@@ -4757,7 +4761,7 @@ result = plainid_anonymizer.invoke(user_query)`, 'python', 'Three gates: categor
             <div class="lesson-section">
                 <h3>🪝 Pre-Retrieval Filtering (the default) vs Post-Retrieval Filtering</h3>
                 <ul>
-                    <li><strong>Pre-filter:</strong> attach ACL metadata to every chunk (tenant, classification, allowed groups) and apply the caller's filter <em>inside the vector query</em> — a metadata filter in the vector store or a SQL <code>WHERE</code> clause alongside the similarity search. Unauthorized chunks never enter the candidate set.</li>
+                    <li><strong>Pre-filter:</strong> attach ACL metadata to every chunk (tenant, classification, allowed groups) and apply the caller's filter <em>in the query</em> — a metadata filter in the vector store or a SQL <code>WHERE</code> clause / RLS policy alongside the similarity search. Unauthorized chunks are excluded before results are returned to the application. <strong>Caveat — approximate indexes:</strong> with pgvector HNSW/IVFFlat the filter is often applied <em>after</em> the index scan, so a filtered query can return fewer than <code>LIMIT</code> rows — use iterative index scans or per-tenant indexes/collections where that matters. The filter still prevents the leak; it just costs recall when the index is shared.</li>
                     <li><strong>Post-filter:</strong> retrieve top-k, then drop chunks the user may not see. The dropped chunks were already returned by the store — and can appear in logs, caches or the prompt trace. Post-filter is a backstop, never the primary control.</li>
                 </ul>
             </div>
@@ -4840,7 +4844,7 @@ SET LOCAL app.tenant_id = 't1';
                         { text: "It cannot filter by tenant at all", isCorrect: false },
                         { text: "It prevents all prompt injection", isCorrect: false }
                     ],
-                    explanation: "Pre-filter inside the query (metadata filter / SQL WHERE / RLS) so unauthorized chunks never enter the candidate set. Post-filter is a backstop only.",
+                    explanation: "Pre-filter inside the query (metadata filter / SQL WHERE / RLS) so unauthorized chunks are excluded before results are returned. Post-filter is a backstop only — the dropped chunks already came back from the store.",
                     difficulty: 2, concept: "Pre-Retrieval Filtering"
                 },
                 {

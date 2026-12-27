@@ -925,6 +925,13 @@ class PBACourse {
             if (e.key === '?') { e.preventDefault(); this._toggleShortcutModal(); return; }
             if (e.key === 'g' || e.key === 'G') { e.preventDefault(); this._toggleGlossary(); return; }
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                // Don't hijack arrows while a modal is open or a code block is focused (arrow keys scroll it)
+                const modalOpen = ['glossaryModal', 'shortcutModal'].some((id) => {
+                    const m = document.getElementById(id);
+                    return m && m.classList.contains('show');
+                });
+                if (modalOpen) return;
+                if (t && t.closest && (t.closest('pre') || t.closest('.code-example'))) return;
                 const nav = this.getAdjacentLessons(this.currentLessonId);
                 const target = e.key === 'ArrowLeft' ? nav.prev : nav.next;
                 if (target) { e.preventDefault(); this.showLesson(target.id); }

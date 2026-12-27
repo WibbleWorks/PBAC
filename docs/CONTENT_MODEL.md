@@ -34,6 +34,8 @@ Question **banks of 8** per lesson with exactly 4 options each. Each attempt sam
 | `multi-select` | exactly 4 | 2–3 true | toggle any number (role=checkbox); scored all-or-nothing in `endQuiz` |
 | `ordering` | exactly 4 | **all four** true | authored array order IS the correct sequence; rendered shuffled; learner uses ▲/▼ to reorder; scored on exact order (no partial credit) |
 
+Ordering questions a learner never touches stay unanswered (`null`) and score as a miss — even when the shuffled display happens to match the authored order. Multi-select is all-or-nothing (every correct option selected, no incorrect option selected).
+
 ## Shape of `animation`
 
 ```

@@ -3,7 +3,7 @@
 // inline JS (GR-5) so caching the assets below makes the whole course
 // available offline after first load. Registered from main.js on http/https.
 
-const CACHE = 'pbac-course-v1';
+const CACHE = 'pbac-course-v2';
 const ASSETS = [
     './',
     './index.html',
@@ -35,6 +35,10 @@ self.addEventListener('activate', (e) => {
     );
 });
 
+// Network-first with cache fallback: online learners always get the current
+// content (a remediation branch must reach PWA users without clearing site
+// data); offline learners fall back to the cached shell. (Council round 1:
+// cache-first with a fixed cache name served stale lessons indefinitely.)
 self.addEventListener('fetch', (e) => {
     if (e.request.method !== 'GET') return;
     const url = new URL(e.request.url);
@@ -42,20 +46,16 @@ self.addEventListener('fetch', (e) => {
     if (url.pathname.endsWith('auth-config.json')) return; // optional config: let the network answer (404 is fine)
 
     e.respondWith(
-        caches.match(e.request).then((hit) => {
+        fetch(e.request).then((res) => {
+            if (res && res.ok) {
+                const copy = res.clone();
+                caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+            }
+            return res;
+        }).catch(() => caches.match(e.request).then((hit) => {
             if (hit) return hit;
-            return fetch(e.request).then((res) => {
-                // cache same-origin successful responses for next time
-                if (res && res.ok) {
-                    const copy = res.clone();
-                    caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
-                }
-                return res;
-            }).catch(() => {
-                // offline navigation → cached shell
-                if (e.request.mode === 'navigate') return caches.match('./index.html');
-                throw new Error('offline');
-            });
-        })
+            if (e.request.mode === 'navigate') return caches.match('./index.html');
+            throw new Error('offline');
+        }))
     );
 });

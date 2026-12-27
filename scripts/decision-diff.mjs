@@ -104,7 +104,7 @@ if (flips.length === 0) {
     console.log('No verdict flips — every input produced the same decision under both versions.');
 } else {
     console.log(`${flips.length} flip(s) across ${checked} inputs (deny->allow: ${denyToAllow}, allow->deny: ${allowToDeny}, other: ${flips.length - denyToAllow - allowToDeny}).`);
-    console.log('Each flipped verdict needs a one-line justification in the PR (Lesson 22: Decision-Diff Review).');
+    console.log('Each flipped verdict needs a one-line justification in the PR (Lesson 25: Decision-Diff Review).');
 }
 if (FAIL_ON_FLIP && flips.length > 0) process.exit(2);
 process.exit(0);

@@ -148,6 +148,22 @@ const liveOk = await page.evaluate(() => {
 if (liveOk) ok('Policy Lab live region present (aria-live polite, role status)');
 else fail('Policy Lab live region missing — canvas verdicts are screen-reader invisible');
 
+// 3e. Glossary + keyboard-shortcuts modals (Phase 3 additions). The glossary
+// list is a scrollable region — it must be keyboard-focusable (tabindex=0).
+await page.evaluate(() => {
+    document.getElementById('placementOverlay')?.remove();
+    window.course._toggleGlossary(true);
+});
+await page.waitForTimeout(200);
+await audit('glossary modal');
+await page.evaluate(() => {
+    window.course._toggleGlossary(false);
+    window.course._toggleShortcutModal(true);
+});
+await page.waitForTimeout(200);
+await audit('shortcuts modal');
+await page.evaluate(() => { window.course._toggleShortcutModal(false); });
+
 // 4. Mobile viewport (<=900px triggers the drawer nav)
 await page.setViewportSize({ width: 375, height: 700 });
 await page.evaluate(() => {
