@@ -1,6 +1,45 @@
 // PBAC Training Course - Main System
 // ======================================================
 
+// Phase 3 Task 9: glossary (searched/filtered in the Glossary modal).
+const PBAC_GLOSSARY = [
+    { term: 'ABAC', def: 'Attribute-Based Access Control — allow/deny from attributes of subject, resource, action and environment.' },
+    { term: 'ALFA', def: 'Abbreviated Language for Authorization — the human-readable DSL that compiles to XACML.' },
+    { term: 'Audience binding', def: 'Validating that a token was issued specifically for the resource server receiving it (RFC 8707 resource indicators). A valid token is not authorization.' },
+    { term: 'BOLA / IDOR', def: 'Broken Object-Level Authorization — the handler checks login but never checks ownership of the object being accessed.' },
+    { term: 'Break-glass', def: 'An audited emergency-access path (dual control, time-boxed, alerting) used when normal entitlement flows are unavailable.' },
+    { term: 'Cedar', def: 'AWS-originated policy language (permit/forbid, when/unless) with a schema; the engine behind Amazon Verified Permissions.' },
+    { term: 'Decision log', def: 'Per-decision PDP record (input, policy version, verdict, reasons) for audit and debugging.' },
+    { term: 'Default-deny', def: 'No rule matched → DENY. Every policy set in this course starts closed; permits are explicit exceptions.' },
+    { term: 'Determining policy', def: 'The policy (or policies) that produced a decision — returned by Cedar/PDPs so denials can be explained.' },
+    { term: 'DPoP', def: 'Demonstrating Proof-of-Possession (RFC 9449) — sender-constrains an OAuth access token to a client key.' },
+    { term: 'Fail-closed', def: 'On timeout, error, or missing input the enforcer DENIES. Fail-open (ALLOW on failure) is a critical finding.' },
+    { term: 'Immuta', def: 'Data-plane policy platform: tag-driven masking, row filters and guardrails enforced at query time.' },
+    { term: 'JIT access', def: 'Just-in-time elevation — time-boxed, approval-gated, auto-expiring access instead of standing grants.' },
+    { term: 'Least privilege', def: 'Grant only what is needed, for as long as needed; reviews shrink grants toward actual usage.' },
+    { term: 'OAuth 2.1', def: 'Consolidated OAuth security profile (PKCE required for public clients; implicit/password grants removed). The MCP spec mandates it.' },
+    { term: 'OPA', def: 'Open Policy Agent — general-purpose policy engine (Rego) for APIs, Kubernetes, CI and data filtering.' },
+    { term: 'OpenFGA', def: 'Open-source Zanzibar-style relationship engine: tuples, a DSL model, check() and list-objects.' },
+    { term: 'PAP', def: 'Policy Administration Point — authors, versions and ships policy (Git, bundles, consoles).' },
+    { term: 'PDP', def: 'Policy Decision Point — evaluates policy + attributes and returns ALLOW/DENY with reasons.' },
+    { term: 'PEP', def: 'Policy Enforcement Point — intercepts the request, asks the PDP, then forwards or denies. Never decides.' },
+    { term: 'PIP', def: 'Policy Information Point — supplies attributes (groups, clearance, time, device posture) at decision time.' },
+    { term: 'Partial evaluation', def: 'OPA compiling policy + known input into a residual query (e.g. a SQL WHERE clause) the database enforces itself.' },
+    { term: 'PBAC', def: 'Policy-Based Access Control — externalized, versioned, testable policy evaluated at a PDP and enforced by a PEP.' },
+    { term: 'PlainID', def: 'Enterprise authorization platform: visual policy plane, PDP APIs, connectors and AI-agent guardrails.' },
+    { term: 'RBAC', def: 'Role-Based Access Control — permissions attached to roles; prone to role explosion as dimensions multiply.' },
+    { term: 'ReBAC', def: 'Relationship-Based Access Control — decisions from a graph of relationships (Zanzibar/OpenFGA).' },
+    { term: 'Rego', def: 'OPA\'s declarative policy language (package/input/data; default-deny; partial set rules with contains).' },
+    { term: 'RCP', def: 'AWS Resource Control Policy — org-level ceiling on what resources may expose to principals (Nov 2024+).' },
+    { term: 'SCP', def: 'AWS Service Control Policy — org-level ceiling on what identities in an OU can ever do.' },
+    { term: 'SoD', def: 'Separation of Duties — a policy constraint that no single identity can hold a conflicting combination of permissions.' },
+    { term: 'Token exchange', def: 'RFC 8693 — swapping a token for another with narrower/other scopes for delegation (on-behalf-of) between services.' },
+    { term: 'Tuple', def: 'The unit of relationship data in Zanzibar-style engines: user, relation, object (e.g. anne editor doc:Q3).' },
+    { term: 'Workload identity', def: 'Non-human identity for services/jobs (SPIFFE, IRSA, GKE/Azure workload identity federation) instead of static secrets.' },
+    { term: 'XACML', def: 'The OASIS standard for attribute-based authorization — PEP/PDP/PIP/PAP vocabulary, targets, combining algorithms, obligations.' },
+    { term: 'Zanzibar', def: 'Google\'s relationship-based authorization system; the heritage behind OpenFGA, SpiceDB and Keto.' }
+];
+
 class PBACourse {
     constructor() {
         // Course state
@@ -18,6 +57,8 @@ class PBACourse {
         this.lessonVisits = {};
         this.lessonEnterId = null;
         this.lessonEnterTime = null;
+        // Phase 3 Task 9: per-lesson notes (localStorage, same no-PII posture)
+        this.lessonNotes = {};
         
         // DOM elements
         this.lessonContainer = null;
@@ -80,6 +121,7 @@ class PBACourse {
 
         // Load saved progress
         this.loadProgress();
+        this._loadLessonNotes();
 
         // Build navigation
         this.buildNavigation();
@@ -248,6 +290,47 @@ class PBACourse {
         if (!modal) return;
         const show = typeof force === 'boolean' ? force : !modal.classList.contains('show');
         modal.classList.toggle('show', show);
+    }
+
+    // ---- Phase 3 Task 9: glossary + per-lesson notes -------------------------
+
+    _loadLessonNotes() {
+        try {
+            const raw = localStorage.getItem('pbacLessonNotes');
+            if (raw) {
+                const obj = JSON.parse(raw);
+                if (obj && typeof obj === 'object' && !Array.isArray(obj)) this.lessonNotes = obj;
+            }
+        } catch (e) { /* private mode — notes degrade silently */ }
+    }
+
+    _saveLessonNotes() {
+        try { localStorage.setItem('pbacLessonNotes', JSON.stringify(this.lessonNotes || {})); } catch (e) { /* quota */ }
+    }
+
+    _renderGlossary(filter) {
+        const list = document.getElementById('glossaryList');
+        if (!list) return;
+        const q = String(filter || '').trim().toLowerCase();
+        const items = PBAC_GLOSSARY
+            .filter(g => !q || g.term.toLowerCase().includes(q) || g.def.toLowerCase().includes(q))
+            .sort((a, b) => a.term.localeCompare(b.term));
+        const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        list.innerHTML = items.length
+            ? items.map(g => `<li style="margin-bottom:0.5rem;"><strong>${esc(g.term)}</strong> — ${esc(g.def)}</li>`).join('')
+            : '<li>No terms match that filter.</li>';
+    }
+
+    _toggleGlossary(force) {
+        const modal = document.getElementById('glossaryModal');
+        if (!modal) return;
+        const show = typeof force === 'boolean' ? force : !modal.classList.contains('show');
+        modal.classList.toggle('show', show);
+        if (show) {
+            const input = document.getElementById('glossaryFilter');
+            if (input) input.value = '';
+            this._renderGlossary('');
+        }
     }
 
     // Client-side certificate (canvas -> PNG). Unlocks at 100% completion.
@@ -651,6 +734,7 @@ class PBACourse {
                 currentLessonId: this.currentLessonId,
                 learningPath: this.learningPath,
                 lessonVisits: this.lessonVisits,
+                notes: this.lessonNotes || {},
                 quizAttempts: (window.quiz && window.quiz.attempts) || []
             };
             localStorage.setItem('pbacCourseProgress', JSON.stringify(progress));
@@ -809,6 +893,21 @@ class PBACourse {
             shortcutModal.addEventListener('click', (e) => { if (e.target === shortcutModal) this._toggleShortcutModal(false); });
         }
 
+        // Phase 3 Task 9: glossary modal
+        const glossaryBtn = document.getElementById('glossaryBtn');
+        if (glossaryBtn) glossaryBtn.addEventListener('click', () => this._toggleGlossary());
+        const glossaryModal = document.getElementById('glossaryModal');
+        const closeGlossary = document.getElementById('closeGlossary');
+        if (closeGlossary) {
+            closeGlossary.addEventListener('click', () => this._toggleGlossary(false));
+            closeGlossary.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._toggleGlossary(false); }
+            });
+        }
+        if (glossaryModal) glossaryModal.addEventListener('click', (e) => { if (e.target === glossaryModal) this._toggleGlossary(false); });
+        const glossaryFilter = document.getElementById('glossaryFilter');
+        if (glossaryFilter) glossaryFilter.addEventListener('input', () => this._renderGlossary(glossaryFilter.value));
+
         const printLessonBtn = document.getElementById('printLesson');
         if (printLessonBtn) printLessonBtn.addEventListener('click', () => window.print());
         const certBtn = document.getElementById('certificateBtn');
@@ -817,13 +916,14 @@ class PBACourse {
         if (downloadCertBtn) downloadCertBtn.addEventListener('click', () => this.generateCertificate());
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') { this._toggleShortcutModal(false); return; }
+            if (e.key === 'Escape') { this._toggleShortcutModal(false); this._toggleGlossary(false); return; }
             const t = e.target;
             const tag = t && t.tagName ? t.tagName : '';
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
             if (e.altKey || e.ctrlKey || e.metaKey) return;
             if (t && t.closest && t.closest('#interactivePanel')) return; // don't hijack quiz/lab interaction
             if (e.key === '?') { e.preventDefault(); this._toggleShortcutModal(); return; }
+            if (e.key === 'g' || e.key === 'G') { e.preventDefault(); this._toggleGlossary(); return; }
             if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
                 const nav = this.getAdjacentLessons(this.currentLessonId);
                 const target = e.key === 'ArrowLeft' ? nav.prev : nav.next;
@@ -854,6 +954,7 @@ class PBACourse {
                 currentLessonId: this.currentLessonId,
                 learningPath: this.learningPath || 'builder',
                 lessonVisits: this.lessonVisits,
+                notes: this.lessonNotes || {},
                 quizAttempts: (window.quiz && window.quiz.attempts) || []
             };
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -890,6 +991,10 @@ class PBACourse {
             this.confidenceLevels = data.confidenceLevels || {};
             this.currentLessonId = data.currentLessonId || null;
             this.lessonVisits = data.lessonVisits || {};
+            if (data.notes && typeof data.notes === 'object' && !Array.isArray(data.notes)) {
+                this.lessonNotes = data.notes;
+                this._saveLessonNotes();
+            }
             if (window.quiz && typeof window.quiz.importAttempts === 'function') {
                 window.quiz.importAttempts(data.quizAttempts || []);
             }
@@ -1036,12 +1141,22 @@ class PBACourse {
                 <div>
                     <h2 class="lesson-title">${lesson.title}</h2>
                     <p class="lesson-subtitle">${lesson.subtitle}</p>
+                    <div class="lesson-concepts" style="margin-top:0.35rem; display:flex; flex-wrap:wrap; gap:0.25rem;">
+                        ${(lesson.concepts || []).map(c => `<span class="concept-tag" style="font-size:0.7rem; padding:0.1rem 0.45rem; border:1px solid var(--border-color); border-radius:9999px; color:var(--text-secondary);">${c}</span>`).join('')}
+                    </div>
                 </div>
                 <div class="level-badge ${levelKey}">${levelKey.toUpperCase()}</div>
             </div>
 
             <div class="lesson-content">
                 ${lesson.content}
+            </div>
+
+            <div class="lesson-notes" style="margin-top: 1.5rem;">
+                <details>
+                    <summary style="cursor: pointer; font-weight: 600; color: var(--text-secondary);">📝 My notes <span style="font-weight: 400; font-size: 0.75rem; color: var(--text-muted);">(saved in this browser)</span></summary>
+                    <textarea id="lessonNotes" rows="3" aria-label="Notes for this lesson" placeholder="Jot your own notes for this lesson…" style="width: 100%; margin-top: 0.5rem; padding: 0.5rem; background: var(--code-bg); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; font-size: 0.85rem;"></textarea>
+                </details>
             </div>
 
             <div style="display: flex; gap: 1rem; margin-top: 2rem; justify-content: center; flex-wrap: wrap;">
@@ -1065,6 +1180,16 @@ class PBACourse {
         `;
 
         this.lessonContainer.innerHTML = content;
+
+        // Phase 3 Task 9: restore + persist this lesson's notes
+        const notesEl = this.lessonContainer.querySelector('#lessonNotes');
+        if (notesEl) {
+            notesEl.value = this.lessonNotes[lessonId] || '';
+            notesEl.addEventListener('input', () => {
+                this.lessonNotes[lessonId] = notesEl.value;
+                this._saveLessonNotes();
+            });
+        }
 
         // PBAC intentionally defines no mountable labs: lessons use
         // renderPolicyLab() hint banners pointing at the Policy Lab panel.
