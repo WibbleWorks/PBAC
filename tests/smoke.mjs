@@ -27,7 +27,7 @@ function ok(msg) { console.log('  ok:  ' + msg); }
 
 // -- 1. Syntax check every source file --------------------------------------
 console.log('\n[1/4] Syntax check');
-const JS_FILES = ['pbac-animations.js', 'quiz-system.js', 'course-data.js', 'practical-examples.js', 'main.js'];
+const JS_FILES = ['versions.js', 'pbac-animations.js', 'quiz-system.js', 'course-data.js', 'practical-examples.js', 'main.js'];
 for (const f of JS_FILES) {
     try { execSync(`node --check ${f}`, { stdio: 'pipe' }); ok(`${f} passes node --check`); }
     catch (e) { fail(`${f}: ${e.stderr?.toString() || e.message}`); }

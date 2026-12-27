@@ -6,6 +6,12 @@
 // any install line MUST pin (e.g. `pip install transformers>=4.44` or
 // `pip install "scikit-learn>=1.5 pandas"`).
 //
+// Task 3 of docs/plans/2026-12-20-pbac-review-remediation.md: ${PBAC_VERSIONS.key}
+// interpolation (versions.js = single source of truth) counts as a pin — but
+// ONLY if the key resolves to a version-looking value in versions.js. Any
+// unresolvable ${PBAC_VERSIONS.*} reference anywhere in the scanned files is
+// itself a finding (it would render as "undefined" in the course).
+//
 // Usage:
 //   node scripts/lint-version-pinning.js
 // Exit code 0 = clean; 1 = at least one unpinned install found.
@@ -14,7 +20,36 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
+
+// Single source of truth for pins (Task 3). If versions.js is missing or
+// malformed, every ${PBAC_VERSIONS.*} reference is treated as unresolvable.
+let PBAC_VERSIONS = null;
+try {
+    PBAC_VERSIONS = require(path.join(ROOT, 'versions.js'));
+} catch (e) {
+    PBAC_VERSIONS = null;
+}
+
+const VERSIONS_REF_SRC = '\\$\\{PBAC_VERSIONS\\.([A-Za-z0-9_]+)\\}';
+
+// Returns true  = every ${PBAC_VERSIONS.key} on the line resolves to a
+//                 version-looking value (and at least one ref was present)
+//         false = at least one ref does not resolve (finding-worthy)
+//         null  = no refs on this line (fall back to literal-pin checks)
+function versionsRefPinned(line) {
+    const re = new RegExp(VERSIONS_REF_SRC, 'g');
+    let m;
+    let seen = false;
+    let ok = true;
+    while ((m = re.exec(line)) !== null) {
+        seen = true;
+        const v = PBAC_VERSIONS ? PBAC_VERSIONS[m[1]] : undefined;
+        if (v === undefined || v === null || !/^[0-9]+\.[0-9]+/.test(String(v))) ok = false;
+    }
+    return seen ? ok : null;
+}
 const FILES = [
+    'versions.js',
     'practical-examples.js',
     'course-data.js',
     'index.html',
@@ -39,15 +74,22 @@ function checkFile(file) {
     const src = fs.readFileSync(full, 'utf8');
     const findings = [];
     src.split(/\r?\n/).forEach((line, i) => {
-        // Docker / OPA / Cedar pins: flag :latest or unversioned downloads
-        if (/docker\s+run[^`"'<\n]*openfga\/openfga:(latest)?(\s|$|`|"|')/.test(line) && !/openfga\/openfga:v[0-9]+\.[0-9]+\.[0-9]+/.test(line)) {
-            findings.push({ file, line: i + 1, text: line.trim(), unpinned: ['openfga docker tag (pin vX.Y.Z)'] });
+        // Catch-all (Task 3): any ${PBAC_VERSIONS.key} that does not resolve
+        // in versions.js would render as "undefined" in the course — finding.
+        if (versionsRefPinned(line) === false) {
+            findings.push({ file, line: i + 1, text: line.trim(), unpinned: ['${PBAC_VERSIONS.*} reference does not resolve in versions.js'] });
         }
-        if (/openpolicyagent\.org\/downloads\//.test(line) && !/openpolicyagent\.org\/downloads\/v[0-9]+\.[0-9]+\.[0-9]+/.test(line)) {
-            findings.push({ file, line: i + 1, text: line.trim(), unpinned: ['OPA download (pin vX.Y.Z)'] });
+        const refOk = versionsRefPinned(line) === true;
+        // Docker / OPA / Cedar pins: flag :latest or unversioned downloads.
+        // A resolvable ${PBAC_VERSIONS.*} reference counts as pinned (Task 3).
+        if (/docker\s+run/.test(line) && /openfga\/openfga:/.test(line) && !refOk && !/openfga\/openfga:v[0-9]+\.[0-9]+\.[0-9]+/.test(line)) {
+            findings.push({ file, line: i + 1, text: line.trim(), unpinned: ['openfga docker tag (pin vX.Y.Z or ${PBAC_VERSIONS.openfga})'] });
         }
-        if (/cargo\s+install\s+cedar-policy/.test(line) && !/--version|@.*[0-9]/.test(line)) {
-            findings.push({ file, line: i + 1, text: line.trim(), unpinned: ['cedar-policy-cli (add --version X.Y.Z)'] });
+        if (/openpolicyagent\.org\/downloads\//.test(line) && !refOk && !/openpolicyagent\.org\/downloads\/v[0-9]+\.[0-9]+\.[0-9]+/.test(line)) {
+            findings.push({ file, line: i + 1, text: line.trim(), unpinned: ['OPA download (pin vX.Y.Z or ${PBAC_VERSIONS.opa})'] });
+        }
+        if (/cargo\s+install\s+cedar-policy/.test(line) && !refOk && !/--version|@.*[0-9]/.test(line)) {
+            findings.push({ file, line: i + 1, text: line.trim(), unpinned: ['cedar-policy-cli (add --version X.Y.Z or ${PBAC_VERSIONS.cedarCli})'] });
         }
         let m;
         // Reset regex state per line (it's a sticky global regex)

@@ -32,6 +32,9 @@ const ctx = {
 vm.createContext(ctx);
 const cd = readFileSync(path.join(ROOT, 'course-data.js'), 'utf8');
 const pe = readFileSync(path.join(ROOT, 'practical-examples.js'), 'utf8');
+// versions.js supplies PBAC_VERSIONS used by POLICY_GUIDES (remediation plan Task 3).
+const vs = readFileSync(path.join(ROOT, 'versions.js'), 'utf8');
+vm.runInContext(vs + '\n;globalThis.PBAC_VERSIONS = PBAC_VERSIONS;', ctx, { filename: 'versions.js' });
 vm.runInContext(cd + '\n;globalThis.COURSE_DATA = COURSE_DATA;', ctx, { filename: 'course-data.js' });
 ctx.window.COURSE_DATA = ctx.COURSE_DATA;
 vm.runInContext(pe + '\n;globalThis.COURSE_DATA = COURSE_DATA;', ctx, { filename: 'practical-examples.js' });

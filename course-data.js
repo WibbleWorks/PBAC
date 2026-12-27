@@ -534,7 +534,7 @@ const COURSE_DATA = {
 
                         <div class="lesson-section">
                             <h3>📋 Reasons, Not Just Booleans</h3>
-                            <p>A bare <code>true/false</code> cannot be audited or debugged. Production PDP responses carry <strong>which policies determined the decision</strong> (Cedar determining-policies, OPA decision logs, OpenFGA tuples used, PlainID access-policy names). Denials log the reason; the simulator in this lesson's lab shows why each scenario passes or fails.</p>
+                            <p>A bare <code>true/false</code> cannot be audited or debugged. Production PDP responses carry <strong>which policies determined the decision</strong> (Cedar determining-policies, OPA decision logs, OpenFGA tuples used, PlainID access-policy names). Denials log the reason; the simulator in this lesson's lab shows why each scenario passes or fails. And verify the engine, not just the policy: authorization engines do ship verdict-flipping bugs (the 2026 OpenFGA advisory record is the case study) — Lesson 14 covers the hygiene that catches them.</p>
                         </div>
 
                         <div class="lesson-section">
@@ -590,7 +590,7 @@ const COURSE_DATA = {
                                     { text: "Passwords contain a special character", isCorrect: false },
                                     { text: "The homepage has no broken images", isCorrect: false }
                                 ],
-                                explanation: "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 20).",
+                                explanation: "Tenant isolation is the invariant most likely to regress silently. Pin it as a named, permanent regression test — every past incident becomes a test that runs on every build (Lesson 22).",
                                 difficulty: 2, concept: "Regression Tests"
                             },
                             {
@@ -686,26 +686,28 @@ const COURSE_DATA = {
 
                         <div class="lesson-section">
                             <h3>🏛️ Compliance Maps to Policy Artifacts (Partially)</h3>
-                            <p>SOC 2, ISO 27001, HIPAA, GDPR, and the EU AI Act all ask variants of: <em>define access rules, enforce least privilege, review them, log decisions.</em> Versioned policy + decision logs + periodic access reviews <strong>support</strong> controls like SOC 2 CC6/CC7, ISO A.5/A.8, HIPAA §164.308/312, GDPR Art. 5/25/32, and AI Act logging/human-oversight — <strong>but do not alone satisfy them</strong>. HIPAA still needs administrative/physical safeguards + risk analysis; GDPR still needs DPIAs, subject rights, breach notification, minimization; the AI Act still needs risk management, data governance, and robustness. Map control-by-control; residual work (reviews, DPIAs, incident process, tagging stewardship) is real labor, not "almost free".</p>
+                            <p>SOC 2, ISO 27001, HIPAA, GDPR, and the EU AI Act all ask variants of: <em>define access rules, enforce least privilege, review them, log decisions.</em> Versioned policy + decision logs + periodic access reviews <strong>support</strong> controls like SOC 2 CC6/CC7, ISO A.5/A.8, HIPAA §164.308/312, and GDPR Art. 5/25/32 — <strong>but do not alone satisfy them</strong>. The EU AI Act's timeline moved: Regulation (EU) 2026/1744 — the "Digital Omnibus on AI," in force since 2026-07-27 — <strong>postponed the Annex III high-risk obligations to 2027-12-02</strong> (Annex I embedded systems to 2028-08-02), while Art. 50 transparency duties have been enforceable since 2026-08-02 and the prohibitions and GPAI rules kept their dates. When the high-risk duties arrive, deployer obligations like human oversight (Art. 14), logging (Art. 12), and cybersecurity (Art. 15) will need processes that policy artifacts only <em>support</em> — the Act still needs risk management, data governance, and robustness; ISO/IEC 42001 is the companion AI-management-system standard (Lesson 24), and it confers no presumption of conformity by itself. HIPAA still needs administrative/physical safeguards + risk analysis; GDPR still needs DPIAs, subject rights, breach notification, minimization. Map control-by-control; residual work (reviews, DPIAs, incident process, tagging stewardship) is real labor, not "almost free".</p>
                         </div>
 
                             <div class="lesson-section">
                     <h3>🗺️ The Platform Landscape (Vendor-Neutral)</h3>
                             <ul>
-                                <li><strong>OPA:</strong> general-purpose engine; APIs, K8s (Gatekeeper), CI (Conftest), data filtering. You host it.</li>
+                                <li><strong>OPA:</strong> general-purpose engine; APIs, K8s (Gatekeeper), CI (Conftest + Regal lint), data filtering, agent tool-calling. You host it.</li>
                                 <li><strong>Cedar / Amazon Verified Permissions:</strong> app-focused language + managed PDP; schema-first with formal verification tooling.</li>
                                 <li><strong>OpenFGA:</strong> Zanzibar-style relationship engine for sharing graphs. You host it.</li>
                                 <li><strong>Immuta:</strong> data-plane governance: subscription + masking/row policies on Snowflake/Databricks/etc.</li>
                                 <li><strong>PlainID:</strong> enterprise authorization plane: visual policy, PDP APIs, SaaS connectors, AI-agent guardrails.</li>
                             </ul>
-                            <p><strong>Also in the market (not full lessons — honest placement):</strong></p>
+                            <p><strong>Also in the market (not full lessons — honest placement, re-checked Dec 2026):</strong></p>
                             <ul>
-                                <li><strong>Styra DAS:</strong> managed OPA control plane (bundles, decisions, audit) — choose over self-hosted OPA when you want OPA semantics without running the fleet. Bill: managed platform (confirm current pricing). Exit: your Rego ports, but re-point sidecars/bundles, replay decision-audit, and rebuild DAS-specific distribution config.</li>
-                                <li><strong>Aserto:</strong> managed PDP + directory with framework authorizers — choose for drop-in app integration speed. Bill: managed per-decision/seat (confirm current pricing). Exit: OPA-compatible policies port, but directory data and Edge authorizer bindings need remapping.</li>
-                                <li><strong>Warrant:</strong> Zanzibar-style managed API (objects, relations, warrants) — choose over OpenFGA when you want the relationship model without operating it; exit means re-homing tuples + model, so keep an export routine from day one.</li>
-                                <li><strong>Ory Keto:</strong> self-hosted Zanzibar-style engine in the Ory ecosystem — choose when you already run Ory (Kratos/Hydra) and want one identity+authZ vendor. Bill: your ops instead of a vendor invoice; same tuple-portability caveat as Warrant.</li>
+                                <li><strong>Cerbos:</strong> open-source policy engine (YAML/JSON policies, sidecar or embedded) with a managed control plane that entered private beta in 2026. Choose for app-level authZ you want to run yourself without wiring OPA by hand. Bill: OSS self-host (your ops) or managed (confirm current terms). Exit: policies are portable files — the cheapest exit in this list.</li>
+                                <li><strong>AuthZed / SpiceDB:</strong> Zanzibar-style relationship engine (the original open-source SpiceDB) with managed/dedicated tiers; a 2026 "Materialize" feature precomputes deep relationship graphs. Choose over OpenFGA when you want the relationship model with a different operational story. Bill: managed tiers (confirm pricing) or self-host. Exit: re-home tuples + schema; keep an export routine from day one.</li>
+                                <li><strong>WorkOS FGA (ex-Warrant):</strong> WorkOS acquired Warrant in 2024 and folded its Zanzibar-style FGA API into the WorkOS platform. Choose when you want managed relationship-based authZ inside the WorkOS identity suite. Bill: managed platform (confirm pricing). Exit: same tuple/model re-homing caveat — Warrant's disappearance into WorkOS is the cautionary tale.</li>
+                                <li><strong>Auth0 FGA / Permit.io:</strong> managed fine-grained (relationship) authorization sold as an add-on to an existing identity platform — Auth0 markets it explicitly for apps, RAG systems, MCP servers, and AI agents. Choose for drop-in speed if you already pay that platform. Bill: managed per-check/seat (confirm pricing). Exit: model + tuples are the lock-in.</li>
+                                <li><strong>Ory Keto:</strong> self-hosted Zanzibar-style engine in the Ory ecosystem — choose when you already run Ory (Kratos/Hydra) and want one identity+authZ vendor. Bill: your ops instead of a vendor invoice; same tuple-portability caveat as the others.</li>
                             </ul>
-                            <p>Rule of thumb: <strong>managed buys speed, self-hosted buys control, open languages buy exits.</strong> Every managed pick above rents its decision path — price the exit (export routines, portable policies) before you need it.</p>
+                            <p><strong>Consolidation is real — this list has already shrunk once.</strong> Styra's managed OPA control plane (DAS) and Aserto's hosted authorizer both wound down commercial operations (Aserto's SaaS closed May 2025; its OSS Topaz engine survives), and Warrant became WorkOS FGA. A managed PDP that disappears takes your decision path with it. That is not an argument against managed — it is the argument for the rule below.</p>
+                            <p>Rule of thumb: <strong>managed buys speed, self-hosted buys control, open languages buy exits.</strong> Every managed pick above rents its decision path — price the exit (export routines, portable policies, a rehearsed migration) <em>before</em> you need it, because the market proves vendors do leave.</p>
                             <p>This course is <strong>not</strong> a vendor pitch: every platform lesson names the lock-in, the bill, and the exit path.</p>
                         </div>
 
@@ -845,7 +847,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 3: Platforms in Production (Advanced) - Lessons 11-18 (in practical-examples.js)
+        // LEVEL 3: Platforms in Production (Advanced) - Lessons 11-20 (in practical-examples.js)
         advanced: {
             name: "Platforms in Production",
             description: "OPA, Cedar, OpenFGA, Immuta, and PlainID operated for real",
@@ -854,7 +856,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 4: Architecture & Operations (Expert) - Lessons 19-21 (in practical-examples.js)
+        // LEVEL 4: Architecture & Operations (Expert) - Lessons 21-23 (in practical-examples.js)
         expert: {
             name: "Architecture & Operations",
             description: "Enforcement patterns, verification, and migration",
@@ -863,7 +865,7 @@ const COURSE_DATA = {
             lessons: {}
         },
 
-        // LEVEL 5: Frontier & Capstones (Research) - Lessons 22-24 (in practical-examples.js)
+        // LEVEL 5: Frontier & Capstones (Research) - Lessons 24-26 (in practical-examples.js)
         research: {
             name: "Frontier & Capstones",
             description: "AI-agent authorization and two build-and-defend capstones",

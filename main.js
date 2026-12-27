@@ -29,6 +29,7 @@ class PBACourse {
         this.masteredTopicsEl = null;
         this.avgScoreEl = null;
         this.confidenceLevelEl = null;
+        this.missedReviewBtn = null;
         
         // Systems
         this.animations = null;
@@ -54,6 +55,7 @@ class PBACourse {
         this.masteredTopicsEl = document.getElementById('masteredTopics');
         this.avgScoreEl = document.getElementById('avgScore');
         this.confidenceLevelEl = document.getElementById('confidenceLevel');
+        this.missedReviewBtn = document.getElementById('missedReviewBtn');
 
         // Flush the open dwell interval so background time is not billed.
         document.addEventListener('visibilitychange', () => {
@@ -64,6 +66,9 @@ class PBACourse {
 
         // Load course data
         this.loadCourseData();
+
+        // Cross-lesson search index + concept map (Task 12, Dec 2026 remediation)
+        this._buildSearchIndex();
 
         // Initialize systems
         this.animations = window.animations || null;
@@ -132,6 +137,79 @@ class PBACourse {
             }
         }
         return null;
+    }
+
+    // ---- Cross-lesson search + concept jump (Task 12, Dec 2026 remediation) ----
+    // Client-side index built once at load: title/subtitle/concepts (strong
+    // signals) + tag-stripped content text (weak signal — code blocks included,
+    // so "mask_rule" finds L12). conceptMap answers "which lesson owns this
+    // concept?" for the quiz-results and completion-modal weak-area links.
+    _buildSearchIndex() {
+        this.searchIndex = [];
+        this.conceptMap = new Map();
+        if (!this.courseData) return;
+        for (const levelKey of Object.keys(this.courseData.levels)) {
+            const level = this.courseData.levels[levelKey];
+            for (const [lessonId, lesson] of Object.entries(level.lessons || {})) {
+                const text = String(lesson.content || '')
+                    .replace(/<[^>]*>/g, ' ')
+                    .replace(/&[a-z]+;/g, ' ')
+                    .toLowerCase();
+                this.searchIndex.push({
+                    id: lessonId,
+                    title: lesson.title || '',
+                    subtitle: lesson.subtitle || '',
+                    number: lesson.number || 0,
+                    concepts: lesson.concepts || [],
+                    text
+                });
+                for (const c of (lesson.concepts || [])) {
+                    if (!this.conceptMap.has(c)) this.conceptMap.set(c, lessonId);
+                }
+            }
+        }
+    }
+
+    jumpToConcept(concept) {
+        const lessonId = this.conceptMap ? this.conceptMap.get(concept) : null;
+        if (lessonId) this.showLesson(lessonId);
+    }
+
+    _runCourseSearch(query) {
+        const resultsEl = document.getElementById('searchResults');
+        const navEl = document.getElementById('courseNav');
+        if (!resultsEl || !navEl) return;
+        const q = String(query || '').trim().toLowerCase();
+        if (!q) {
+            resultsEl.style.display = 'none';
+            resultsEl.innerHTML = '';
+            navEl.style.display = '';
+            return;
+        }
+        navEl.style.display = 'none';
+        const terms = q.split(/\s+/).filter(Boolean);
+        const hits = [];
+        for (const item of (this.searchIndex || [])) {
+            const title = (item.title + ' ' + item.subtitle).toLowerCase();
+            const concepts = item.concepts.join(' ').toLowerCase();
+            let score = 0;
+            for (const t of terms) {
+                if (title.includes(t)) score += 3;
+                if (concepts.includes(t)) score += 2;
+                if (item.text.includes(t)) score += 1;
+            }
+            if (score > 0) hits.push({ item, score });
+        }
+        hits.sort((a, b) => b.score - a.score || a.item.number - b.item.number);
+        const top = hits.slice(0, 12);
+        const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        resultsEl.innerHTML = top.length
+            ? top.map(h => `<li><button type="button" data-lesson="${esc(h.item.id)}" style="width:100%; text-align:left; background:none; border:none; cursor:pointer; color:inherit; font:inherit; padding:0.4rem 0.6rem; border-radius:6px;">
+                    <span style="opacity:0.6; font-size:0.75rem;">L${h.item.number}</span> ${esc(h.item.title)}
+                    <span style="display:block; opacity:0.6; font-size:0.75rem;">${esc(h.item.subtitle)}</span>
+               </button></li>`).join('')
+            : `<li style="padding:0.4rem 0.6rem; opacity:0.7; font-size:0.85rem;">No lessons match &ldquo;${esc(q)}&rdquo;.</li>`;
+        resultsEl.style.display = '';
     }
 
     // T5.3 - Placement test plumbing. We persist a single boolean in
@@ -565,6 +643,43 @@ class PBACourse {
         if (resetBtn) {
             resetBtn.addEventListener('click', () => this.confirmResetProgress());
         }
+
+        // Spaced-repetition review queue (Task 10 of the Dec 2026 remediation plan)
+        if (this.missedReviewBtn) {
+            this.missedReviewBtn.addEventListener('click', () => {
+                if (window.quiz) window.quiz.showMissedReview();
+            });
+        }
+
+        // Cross-lesson search (Task 12): input filtering + result clicks
+        const courseSearch = document.getElementById('courseSearch');
+        const searchResults = document.getElementById('searchResults');
+        if (courseSearch) {
+            courseSearch.addEventListener('input', () => this._runCourseSearch(courseSearch.value));
+            courseSearch.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') { courseSearch.value = ''; this._runCourseSearch(''); }
+            });
+        }
+        if (searchResults) {
+            searchResults.addEventListener('click', (e) => {
+                const btn = e.target.closest('button[data-lesson]');
+                if (btn) {
+                    this.showLesson(btn.dataset.lesson);
+                    if (courseSearch) courseSearch.value = '';
+                    this._runCourseSearch('');
+                }
+            });
+        }
+
+        // Concept jump (Task 12): weak-concept links on the quiz results screen
+        // and the completion modal delegate here (one listener, both surfaces).
+        document.addEventListener('click', (e) => {
+            const link = e.target.closest('.concept-link');
+            if (link && link.dataset.concept) {
+                e.preventDefault();
+                this.jumpToConcept(link.dataset.concept);
+            }
+        });
     }
 
     // Export all progress as a downloadable JSON file.
@@ -1006,6 +1121,13 @@ class PBACourse {
         if (this.masteredTopicsEl) {
             this.masteredTopicsEl.textContent = mastered;
         }
+
+        // Spaced-repetition badge (Task 10): keep the sidebar button's count fresh
+        if (this.missedReviewBtn && window.quiz && typeof window.quiz.getMissedCount === 'function') {
+            const missedN = window.quiz.getMissedCount();
+            this.missedReviewBtn.textContent = `🔁 Review missed (${missedN})`;
+            this.missedReviewBtn.disabled = missedN === 0;
+        }
     }
     
     markLessonComplete(lessonId, score, weakConcepts = []) {
@@ -1237,7 +1359,14 @@ class PBACourse {
             if (this.weakAreas.length > 0) {
                 this.weakAreas.forEach(weak => {
                     const li = document.createElement('li');
-                    li.textContent = weak;
+                    // Concept jump (Task 12): weak areas link to their owning lesson
+                    const a = document.createElement('a');
+                    a.href = '#';
+                    a.className = 'concept-link';
+                    a.dataset.concept = weak;
+                    a.textContent = weak;
+                    a.title = 'Jump to the lesson that owns this concept';
+                    li.appendChild(a);
                     weakAreasList.appendChild(li);
                 });
             } else {

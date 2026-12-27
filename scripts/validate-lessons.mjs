@@ -65,6 +65,8 @@ vm.createContext(ctx);
 
 const cd = readFileSync(join(ROOT, 'course-data.js'), 'utf8');
 const pe = readFileSync(join(ROOT, 'practical-examples.js'), 'utf8');
+// versions.js supplies PBAC_VERSIONS used by POLICY_GUIDES (remediation plan Task 3).
+const vs = readFileSync(join(ROOT, 'versions.js'), 'utf8');
 
 // Append a global-assignment line so the `const COURSE_DATA` declared at the top
 // of course-data.js leaks into the vm context (const is block-scoped otherwise).
@@ -80,6 +82,7 @@ vm.runInContext(cdForVm, ctx, { filename: 'course-data.js' });
 // We also copy it to ctx.window for any code using window.COURSE_DATA.
 ctx.window.COURSE_DATA = ctx.COURSE_DATA;
 
+vm.runInContext(vs + '\n;globalThis.PBAC_VERSIONS = PBAC_VERSIONS;', ctx, { filename: 'versions.js' });
 vm.runInContext(peForVm, ctx, { filename: 'practical-examples.js' });
 
 const courseDataLoaded = ctx.COURSE_DATA || ctx.window.COURSE_DATA;
