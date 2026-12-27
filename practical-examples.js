@@ -2312,11 +2312,13 @@ no_violations if { count(deny_run_as_root) == 0 }
                 <p>AWS authorization composes several policy types into one effective-permissions verdict. The evaluation logic is AWS-internal — you cannot run it as code — but its shape is learnable, and getting it wrong is how "I allowed it" meetings happen:</p>
                 ${createCodeBlock(`# Last verified: 2026-12 vs AWS IAM docs (policy evaluation logic) + S3 ABAC patterns
 # Effective permissions — order of authority:
-#   1. explicit Deny ANYWHERE (identity, resource, SCP, boundary, session) -> wins, period
-#   2. SCP: the org ceiling — what no account/role in the OU can ever exceed
-#   3. permission boundary: a single identity's individual ceiling (delegation control)
-#   4. Allow: at least one Allow across identity + resource policies must exist
-#   5. nothing matches -> implicit deny (default-deny — like every layer in this course)
+#   1. explicit Deny ANYWHERE (identity, resource, SCP/RCP, boundary, session) -> wins, period
+#   2. SCP: the org ceiling — the most any identity in the OU can ever obtain
+#   3. RCP: the resource-side ceiling — what a resource may expose to principals
+#      (resource control policies, Nov 2024+; supported services only — check coverage)
+#   4. permission boundary: a single identity's individual ceiling (delegation control)
+#   5. Allow: at least one Allow across identity + resource policies must exist
+#   6. nothing matches -> implicit deny (default-deny — like every layer in this course)
 #
 # Tag-based ABAC — one policy covers every project (the Lesson 2 role-explosion fix):
 {
@@ -2352,7 +2354,7 @@ no_violations if { count(deny_run_as_root) == 0 }
             <div class="lesson-section">
                 <h3>⚠️ Critical Review Notes</h3>
                 <ul>
-                    <li><strong>Deny-wins is the one rule that cannot be misread:</strong> an explicit Deny at ANY layer beats every Allow. When a verdict surprises you, walk the five layers top-down — the deny is almost always somewhere you forgot (usually an SCP or a boundary).</li>
+                    <li><strong>Deny-wins is the one rule that cannot be misread:</strong> an explicit Deny at ANY layer beats every Allow. When a verdict surprises you, walk the layers top-down — the deny is almost always somewhere you forgot (usually an SCP, an RCP, or a boundary).</li>
                     <li><strong>Resource policies are the cross-account door:</strong> a bucket policy can grant access to identities in OTHER accounts. That is a feature (legit partner access) and a classic external-exposure finding — Access Analyzer's external-access view exists for exactly this.</li>
                     <li><strong>Tags are policy, so tags need stewardship:</strong> ABAC-via-tags computes access from <code>project</code> tags — a mis-tagged bucket silently mis-grants. Tag hygiene is now an authorization invariant; who owns tagging, and what denies on missing tags?</li>
                     <li><strong>What cloud IAM does well:</strong> org-wide guardrails (SCPs) you cannot talk your way out of, mature call audit (CloudTrail), zero PDP fleet to operate. What it does not do: a decision API you control, tests-as-code over decisions, portable policy. Lesson 18 turns that into the hybrid pattern.</li>
