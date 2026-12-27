@@ -111,7 +111,7 @@ for (const [id, lesson] of Object.entries(COURSE_DATA.levels.beginner.lessons)) 
     let am;
     const peAnimRe = new RegExp(animRe.source, 'g');
     while ((am = peAnimRe.exec(pe)) !== null) animTypes.add(am[1]);
-    const KNOWN_ANIMS = new Set(['policy-flow', 'rbac-abac-compare', 'default-deny-sim', 'rego-playground', 'cedar-sim', 'openfga-graph', 'data-masking-sim', 'auth-patterns']);
+    const KNOWN_ANIMS = new Set(['policy-flow', 'rbac-abac-compare', 'default-deny-sim', 'rego-playground', 'cedar-sim', 'openfga-graph', 'data-masking-sim', 'auth-patterns', 'policy-gym']);
     for (const { level, id } of extraLessons) {
         if (peQuizIds.has(id)) ok(`${id}: has quiz block (>=8 enforced by validate-lessons.mjs)`);
         else fail(`${id}: no quiz block found in practical-examples.js`);

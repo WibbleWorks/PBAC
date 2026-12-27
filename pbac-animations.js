@@ -58,6 +58,59 @@ class PBACAnimations {
         this.maskRole = 'analyst';
         this.authPattern = 'sidecar';
 
+        // Phase 3 Task 8: "fix the broken policy" gym — a deliberately flawed
+        // policy per scenario; the learner picks the flaw, then the canvas
+        // shows the exploit request and the verdict before/after the fix.
+        this.gymScenario = 0;
+        this.gymChoice = null;
+        this.gymScenarios = [
+            {
+                label: 'Public carve-out too broad',
+                policy: ['allow if {', '  input.request.path[0] == "public"', '}'],
+                choices: [
+                    'The policy has no default allow := false',
+                    'The path check allows every method — DELETE /public/... too',
+                    'path[0] is not valid Rego syntax',
+                    'The policy is actually fine'
+                ],
+                answer: 1,
+                exploit: 'DELETE /public/health as an unauthenticated caller',
+                broken: 'ALLOW (exploit)',
+                fixed: 'DENY',
+                fixNote: 'Fix: require method == GET and an exact allowlisted path.'
+            },
+            {
+                label: 'Default allow with a deny list',
+                policy: ['default allow := true', 'deny if {', '  input.jwt.roles == []', '}'],
+                choices: [
+                    'Default should be false — any role the deny rules did not anticipate is allowed',
+                    'deny rules are not valid Rego syntax',
+                    'The JWT expiry check is missing from the body',
+                    'No flaw — the deny list covers every bad case'
+                ],
+                answer: 0,
+                exploit: 'A role the deny list never enumerated reaches /private/report',
+                broken: 'ALLOW (exploit)',
+                fixed: 'DENY',
+                fixNote: 'Fix: default allow := false; permit by explicit exception.'
+            },
+            {
+                label: 'Tenant compare missing',
+                policy: ['allow if {', '  input.jwt.role == "analyst"', '  input.request.method == "GET"', '  input.request.path[0] == "payments"', '}'],
+                choices: [
+                    'GET requests are always safe to allow',
+                    'An analyst can read every tenant — no claim-vs-header tenant equality check',
+                    'The role check is redundant',
+                    'path[0] should be path[1]'
+                ],
+                answer: 1,
+                exploit: 'Analyst (tenant t1) GETs /payments/123 with x-tenant: t2',
+                broken: 'ALLOW (exploit)',
+                fixed: 'DENY',
+                fixNote: 'Fix: lower(claim.tenant) == lower(header x-tenant), plus a cross-tenant deny-test.'
+            }
+        ];
+
         // options.noInit lets unit tests read the scenario tables without a DOM (tests/simulators.mjs)
         if (!(options && options.noInit)) this.init();
     }
@@ -113,6 +166,8 @@ class PBACAnimations {
         this.compareMode = 'rbac';
         this.denyRules = true;
         this.maskRole = 'analyst';
+        this.gymScenario = 0;
+        this.gymChoice = null;
         this.updateControls(this.currentAnimation);
         this.drawFrame();
     }
@@ -182,6 +237,18 @@ class PBACAnimations {
                         <option value="gateway">Gateway</option>
                         <option value="middleware">Middleware</option>
                     </select>`;
+            case 'policy-gym':
+                return base + `
+                    <select onchange="animations.setGymScenario(parseInt(this.value,10))" aria-label="Broken policy scenario">
+                        ${this.gymScenarios.map((s, i) => `<option value="${i}">${s.label}</option>`).join('')}
+                    </select>
+                    <div style="display:flex; flex-direction:column; gap:0.25rem; width:100%; margin-top:0.25rem;">
+                        ${this.gymScenarios[this.gymScenario].choices.map((c, i) => {
+                            const letter = String.fromCharCode(65 + i);
+                            const safe = String(c).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                            return `<button class="btn-small" onclick="animations.setGymChoice(${i})" style="text-align:left;" aria-label="${letter}. ${safe}">${letter}. ${c}</button>`;
+                        }).join('')}
+                    </div>`;
             default:
                 return base;
         }
@@ -197,6 +264,8 @@ class PBACAnimations {
     setFgaScenario(i) { this.fgaScenario = i; this.drawFrame(); }
     setMaskRole(v) { this.maskRole = v; this.drawFrame(); }
     setAuthPattern(v) { this.authPattern = v; this.drawFrame(); }
+    setGymScenario(i) { this.gymScenario = i; this.gymChoice = null; this.updateControls('policy-gym'); this.drawFrame(); }
+    setGymChoice(i) { this.gymChoice = i; this.drawFrame(); }
 
     // ---- copy scenario (Task 11 of the Dec 2026 remediation plan) -----------
     // Dump the exact input the canvas is evaluating so learners can reproduce
@@ -299,6 +368,7 @@ class PBACAnimations {
             case 'openfga-graph': this.drawFga(ctx, W, H); break;
             case 'data-masking-sim': this.drawMasking(ctx, W, H); break;
             case 'auth-patterns': this.drawPatterns(ctx, W, H); break;
+            case 'policy-gym': this.drawGym(ctx, W, H); break;
             default: this.drawFallback(ctx, W, H);
         }
     }
@@ -484,6 +554,34 @@ class PBACAnimations {
         this.announce('Enforcement pattern ' + this.authPattern + ': ' + p.join('; '));
     }
 
+    // Phase 3 Task 8: "fix the broken policy" gym. Shows a flawed policy,
+    // the learner picks the flaw (controls), then the canvas names the
+    // exploit request and the verdict flip (broken ALLOW -> fixed DENY).
+    drawGym(ctx, W, H) {
+        const s = this.gymScenarios[this.gymScenario];
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px system-ui';
+        ctx.fillText('Broken policy:', 12, 42);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '12px monospace';
+        s.policy.forEach((l, i) => ctx.fillText(l, 16, 60 + i * 16));
+        const y = 60 + s.policy.length * 16 + 10;
+        if (this.gymChoice === null) {
+            ctx.fillStyle = '#c5d4e3'; ctx.font = '12px system-ui';
+            this.wrap(ctx, 'Pick the flaw from the choices above.', 12, y + 10, W - 24, 16);
+            this.announce('Policy gym: ' + s.label + '. Pick the flaw from the choices above.');
+        } else {
+            const ok = this.gymChoice === s.answer;
+            ctx.fillStyle = ok ? '#22c55e' : '#ef4444'; ctx.font = '700 14px system-ui';
+            ctx.fillText(ok ? '✓ Correct — that is the flaw.' : '✗ Not quite — try another choice.', 12, y + 12);
+            if (ok) {
+                ctx.fillStyle = '#c5d4e3'; ctx.font = '12px system-ui';
+                this.wrap(ctx, 'Exploit: ' + s.exploit + ' -> broken verdict: ' + s.broken + '. ' + s.fixNote + ' Then: ' + s.fixed + '.', 12, y + 34, W - 24, 16);
+            }
+            this.announce('Policy gym: ' + s.label + ' — ' + (ok ? 'correct. ' + s.fixNote : 'not quite — try another choice.'));
+        }
+        ctx.fillStyle = '#64748b'; ctx.font = '11px system-ui';
+        ctx.fillText('Gym: find the flaw, then prove the exploit request flips to DENY.', 12, H - 14);
+    }
+
     drawFallback(ctx, W, H) {
         ctx.fillStyle = '#94a3b8'; ctx.font = '12px system-ui';
         ctx.fillText('Unknown visualizer. Content and quiz still work.', 12, 60);
@@ -584,10 +682,16 @@ function fgaCheck(check, tuples) {
     return can(subject, relation, object, [], 0);
 }
 
+// Phase 3 Task 8: pure verdict for the policy gym (choice -> correct?)
+function gymVerdict(s, choice) {
+    const correct = choice !== null && choice !== undefined && choice === s.answer;
+    return { correct, exploit: s.exploit, broken: s.broken, fixed: s.fixed, fixNote: s.fixNote };
+}
+
 if (typeof window !== 'undefined') window.animations = new PBACAnimations();
 
 // Export for module usage + pure functions for tests
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = PBACAnimations;
-    module.exports.simulators = { denyVerdict, regoVerdict, cedarVerdict, fgaCheck };
+    module.exports.simulators = { denyVerdict, regoVerdict, cedarVerdict, fgaCheck, gymVerdict };
 }

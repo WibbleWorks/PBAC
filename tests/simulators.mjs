@@ -87,6 +87,20 @@ function check(name, cond, detail = '') {
     check('fgaCheck transitive team membership', fgaCheck('dan viewer doc:Q3', ['team:eng member team:all', 'team:all member dan', 'team:eng editor doc:Q3']) === true);
 }
 
+// -- 5. Policy gym (Lesson 22) ----------------------------------------------
+{
+    const { gymVerdict } = PBACAnimations.simulators;
+    check('gym has at least 3 scenarios', inst.gymScenarios.length >= 3);
+    inst.gymScenarios.forEach((s, i) => {
+        check(`gym scenario ${i} answer in range`, s.answer >= 0 && s.answer < s.choices.length);
+        check(`gym scenario ${i} has ${inst.gymScenarios[i].choices.length} choices`, s.choices.length === 4);
+        check(`gym scenario ${i} correct choice accepted`, gymVerdict(s, s.answer).correct === true);
+        check(`gym scenario ${i} wrong choice rejected`, gymVerdict(s, (s.answer + 1) % s.choices.length).correct === false);
+        check(`gym scenario ${i} null choice not correct`, gymVerdict(s, null).correct === false);
+        check(`gym scenario ${i} exploit flips ALLOW -> DENY`, /ALLOW/.test(s.broken) && s.fixed === 'DENY');
+    });
+}
+
 console.log(`\nSimulator tests: ${passed} passed, ${failures} failed`);
 if (failures > 0) {
     console.error('SIMULATOR TESTS FAILED');

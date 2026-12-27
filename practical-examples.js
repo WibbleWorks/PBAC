@@ -3291,7 +3291,7 @@ test_admin_full_access if {
                 <p>100% rule coverage with only allow-tests is a green lie. Require <strong>deny-coverage</strong> (each rule has a failing-twin test) and <strong>default-coverage</strong> (empty/garbage inputs deny). Measurable gate: <code>opa test --coverage --format=json</code> must report every rule hit AND every rule hit by at least one failing input — encode both counts as CI thresholds (e.g. <code>jq '.coverage >= 100 and .deny_twins == .rules'</code>), not vibes. Pin engine versions in CI — Rego 1.x <code>if/in</code> vs legacy syntax must not drift between laptop and pipeline.</p>
                 <p><strong>Decision-diff command (one way):</strong> <code>for f in inputs/*.json; do echo -n "$f old/new: "; opa eval -b old-bundle.tar.gz -i $f 'data.authz.allow' | jq .result[0].expressions[0].value; opa eval -b new-bundle.tar.gz -i $f 'data.authz.allow' | jq .result[0].expressions[0].value; done | diff against the approved flip list</code> — every flipped verdict needs a one-line justification in the PR.</p>
             </div>
-            ${renderPolicyLab('Toggle default-deny off and watch the property tests go red.')}
+            ${renderPolicyLab('Try the broken-policy gym: pick the flaw, then see the exploit request flip to DENY after the fix.')}
         `,
 
         concepts: ["Regression Tests", "Cedar Schema Validation", "Decision-Diff Review", "Deny Coverage", "Pinned Engine Versions", "Regal Static Analysis"],
@@ -3414,10 +3414,10 @@ test_admin_full_access if {
                         ]
                     },
         animation: {
-            type: "default-deny-sim",
-            title: "Coverage vs Reality",
-            description: "Watch property tests catch what allow-only suites miss",
-            controls: ["setDenyScenario", "toggleDenyRules"]
+            type: "policy-gym",
+            title: "Fix the Broken Policy",
+            description: "Pick the flaw in each policy, then see the exploit request flip from ALLOW to DENY",
+            controls: ["setGymScenario", "setGymChoice"]
         }
     };
 

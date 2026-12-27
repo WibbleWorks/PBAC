@@ -143,7 +143,8 @@
             "cedar-sim",
             "openfga-graph",
             "data-masking-sim",
-            "auth-patterns"
+            "auth-patterns",
+            "policy-gym"
           ]
         },
         "title": { "type": "string" },

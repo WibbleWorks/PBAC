@@ -77,7 +77,7 @@ await page.waitForTimeout(200);
 await audit('initial load (all lessons unlocked)');
 
 // 2. Navigate through 8 representative lessons (one per animation type)
-const sampleIds = ['access_control_intro', 'rbac_abac_rebac', 'default_deny', 'rego_foundations', 'cedar_foundations', 'openfga_foundations', 'immuta_policies', 'architecture_patterns'];
+const sampleIds = ['access_control_intro', 'rbac_abac_rebac', 'default_deny', 'rego_foundations', 'cedar_foundations', 'openfga_foundations', 'immuta_policies', 'architecture_patterns', 'testing_verification'];
 for (const id of sampleIds) {
     await page.evaluate((id) => {
         document.getElementById('placementOverlay')?.remove();
