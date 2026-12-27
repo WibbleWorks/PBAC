@@ -130,6 +130,8 @@ jobs:
           node-version: '20'
       - name: coverage
         run: node scripts/check-concept-coverage.mjs
+      - name: concept registry drift
+        run: node scripts/build-concepts.mjs --check
 
   smoke:
     name: Browser smoke test
