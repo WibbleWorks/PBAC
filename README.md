@@ -1,5 +1,7 @@
 # Policy-Based Access Control Course
 
+**Project knowledge wiki:** [`wiki/index.md`](wiki/index.md) — compiled architecture and domain context.
+
 An interactive, browser-based PBAC course covering authorization foundations, OPA/Rego, Cedar, OpenFGA, XACML/ALFA, cloud IAM (AWS/GCP/Azure), Immuta, PlainID, K8s authorization, CI policy gates, data filtering, enforcement architecture, and two build-and-defend capstones. Same framework as the GenAI and Quantum courses (static shell + adaptive quizzes + canvas Policy Lab); 32 lessons; 267-question bank (8–11 per lesson, 5 sampled per attempt); 2 capstone projects with rubrics.
 
 > **Status:** 32 lessons across 5 levels, 267 quiz questions in banks (8–11 per lesson, 5 sampled per attempt, shuffled with review mode + spaced-repetition missed-question queue; multiple-choice, multi-select and ordering question types), 2 capstones with rubrics, 9 Policy Lab visualizers (including a broken-policy gym), glossary, notes, theme toggle, certificate, print/offline PWA. Every vendor example critically reviewed against official docs (Sept 2026; currency re-verified Dec 2026 — see `docs/VERIFY-2026-12.md`) plus real-world GitHub repos. Version pins live in `versions.js` (single source of truth) and are freshness-gated in CI.
